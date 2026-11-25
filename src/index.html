@@ -30,6 +30,73 @@
     </div>
   </main>
 
+  <section class="mock-view" id="mockView" hidden>
+    <!-- 选卷 -->
+    <div class="mock-panel" id="mockSelect">
+      <h2 class="mock-title">全真模拟</h2>
+      <p class="mock-subtitle">选择一套真题开始模拟；作答期间不显示答案，交卷后才能查看答案与解析。</p>
+      <div class="resume-slot" id="resumeSlot" hidden></div>
+      <div class="paper-list" id="paperList"></div>
+    </div>
+
+    <!-- 答题 -->
+    <div class="mock-panel" id="mockExam" hidden>
+      <div class="exam-head">
+        <button type="button" class="menu-btn" id="examMenuBtn" aria-label="打开题号侧边栏" aria-expanded="false" aria-controls="examSidebar">
+          <span></span><span></span><span></span>
+        </button>
+        <span class="exam-progress" id="examProgress"></span>
+      </div>
+      <div class="exam-progressbar" id="examProgressbar" role="progressbar" aria-label="答题进度" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="已答 0 / 0">
+        <div class="exam-progressbar-fill" id="examProgressFill"></div>
+      </div>
+      <h2 class="exam-question" id="examQuestion"></h2>
+      <p class="question-type" id="examType"></p>
+      <div class="options exam-options" id="examOptions"></div>
+      <div class="exam-actions">
+        <button type="button" class="btn-ghost" id="examPrev">上一题</button>
+        <button type="button" class="btn-primary" id="examNext">下一题</button>
+        <button type="button" class="btn-submit" id="examSubmit">交卷</button>
+      </div>
+      <p class="exam-hint" id="examHint" hidden></p>
+    </div>
+
+    <!-- 结果 / 复盘 -->
+    <div class="mock-panel" id="mockResult" hidden>
+      <h2 class="mock-title" id="resultTitle">模拟结果</h2>
+      <p class="result-score" id="resultScore"></p>
+      <p class="result-meta" id="resultMeta"></p>
+      <div class="result-review" id="resultReview"></div>
+      <div class="exam-actions">
+        <button type="button" class="btn-primary" id="retryExam">再考一次</button>
+        <button type="button" class="btn-ghost" id="backToSelect">选择其他试卷</button>
+      </div>
+    </div>
+
+    <!-- 题号侧边栏 -->
+    <div class="sidebar-backdrop" id="examBackdrop" hidden></div>
+    <aside class="mock-sidebar exam-sidebar" id="examSidebar" role="dialog" aria-modal="true" aria-label="题号" aria-hidden="true">
+      <div class="mock-sidebar-head">
+        <span class="mock-sidebar-title">题号</span>
+        <button type="button" class="sidebar-close" id="examSidebarClose" aria-label="关闭题号菜单">×</button>
+      </div>
+      <p class="mock-sidebar-sub">点题号跳转；已答题会高亮显示。</p>
+      <div class="exam-map" id="examMap" aria-label="题号"></div>
+      <button type="button" class="btn-ghost sidebar-back" id="examBack">返回选卷</button>
+    </aside>
+  </section>
+
+  <nav class="tabbar" id="tabbar" aria-label="模式切换">
+    <button type="button" class="tab is-active" id="tabPractice" data-tab="practice" aria-selected="true">
+      <span class="tab-icon" aria-hidden="true">✦</span>
+      <span class="tab-label">自由刷题</span>
+    </button>
+    <button type="button" class="tab" id="tabMock" data-tab="mock" aria-selected="false">
+      <span class="tab-icon" aria-hidden="true">▤</span>
+      <span class="tab-label">全真模拟</span>
+    </button>
+  </nav>
+
   <div class="celebrate" id="celebrate" aria-hidden="true" hidden>
     <div class="celebrate-glow"></div>
     <div class="celebrate-card">
@@ -42,6 +109,7 @@
 
   <script src="questions.js"></script>
   <script src="daily.js"></script>
+  <script src="exam.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

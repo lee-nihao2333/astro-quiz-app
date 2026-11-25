@@ -463,3 +463,66 @@ isCompleted(state) -> boolean
 - 特效期间轻触 `#celebrate` 可提前结束（仍走淡化与切题）；特效期间锁定作答。
 - Android WebView 的 `navigator.vibrate` 可能因静音模式 / 用户手势 / WebView 版本静默失败（Blink 仍可能返回 true），因此原生桥优先；桥与 `navigator.vibrate` 都不可用时静默跳过，不影响答题。真机震动需真机验证。
 - 验收：`qa/verify.mjs` 的 `testDailyGoal`（0→1、震动、特效、自由刷题、刷新保持）、`testVibrationBridge`（原生桥优先 / 桥异常回退 / 无桥走 Web）、`testDailyMidnight`（前台跨午夜、特效期间跨午夜）、两个视口注入当天已完成状态后的自由刷题回归；截图 `qa/daily-goal-celebration.png`、`qa/daily-goal-free-mode.png`。
+
+## 14. 全真模拟 / 底部 Tab 契约（`src/exam.js` + app 接入）
+
+> 本节是 2026-11 新增功能：底部 Tab 栏（自由刷题 / 全真模拟）与按年份整套真题模拟。
+
+### 14.1 规则
+
+- 底部固定两个 Tab：自由刷题（默认）与全真模拟；切换时保留各自状态，刷新后默认回自由刷题。
+- 选卷为整页列表；进入答题后，答题页左上角「三个横线」按钮（汉堡图标）展开**题号侧边栏**，可点题号跳转；可点按钮再收、点 ×、点遮罩或按 Esc 关闭。
+- 全真模拟按题库 id 前缀 `YYYY-` 分套（2009–2020 共 12 套），每套按题号数字升序。
+- 作答期间**不显示**对错、正确答案、解析；选项只高亮当前选择；可上一题/下一题、点题号跳转。
+- 必须每道题都已选择答案才能交卷；未答完点交卷只提示剩余题数，不显示任何答案。
+- 交卷后显示：`正确 X / N`、正确率、答错/未答数量，以及逐题「你的答案 / 正确答案 / 解析」。
+- 模拟进度独立保存 `localStorage["astroQuizExam.v1"]`；刷新/切换 Tab 后恢复未交卷进度或已交卷成绩。
+- 模拟作答不计入每日目标；模拟状态与 v3 / 每日目标完全隔离。
+- 不设倒计时；交卷后不能修改答案；可「再考一次」或「选择其他试卷」。
+
+### 14.2 纯函数模块 `src/exam.js`（UMD）
+
+浏览器 `window.AstroExam`，Node `require`；不访问 DOM / 存储 / 系统时钟 / 随机数，时间只使用入参 `now`。
+
+```js
+EXAM_STORAGE_KEY = "astroQuizExam.v1"
+buildPapers(bank) -> [{ year, total, ids }]      // 年份升序、题号数字升序
+createExam(bank, year, now) -> state|null
+normalizeExam(state, bank) -> state|null          // 年份/题目顺序/答案/index/交卷字段严格匹配
+selectAnswer(state, index, choice) -> state       // 新对象；已交卷无效
+moveTo(state, index) -> state                     // 夹到 [0, n-1]
+answeredCount(state) -> number
+isComplete(state) -> boolean
+submit(state, now) -> { state, submittedNow }     // 未答完不交卷；now 非法抛 TypeError
+score(state, bank) -> { year,total,answered,correct,wrong,unanswered,rate }
+review(state, bank) -> [{ index,id,item,choice,ok,choiceText,answerText }]
+```
+
+状态结构：
+
+```js
+{
+  version: 1,
+  year: "2014",
+  ids: ["2014-1", "2014-2", ...],   // 整套题按题号升序
+  answers: [1, null, 0, ...],        // 与 ids 等长；null 未答，0..3 为选项
+  index: 0,                          // 当前题号下标
+  submitted: false,
+  submittedAt: null,                 // 交卷时为有限时间戳
+  startedAt: number|null
+}
+```
+
+- 单测：`qa/exam.test.mjs`（`node:test`），覆盖选卷排序、创建/校验、作答、导航、完成判定、交卷、成绩、复盘与不可变性。
+
+### 14.3 DOM 与交互契约
+
+- `#tabbar`：底部固定栏；`#tabPractice`（自由刷题，默认 active，`aria-selected=true`）、`#tabMock`（全真模拟）。
+- `#quiz`：自由刷题视图；`#mockView`：全真模拟视图（两者用 `hidden` 互斥）。
+- 选卷页：`#mockSelect`、`#resumeSlot .resume-card`（继续上次模拟 / 查看上次成绩）、`#paperList .paper-card`（12 套）。
+- 答题页顶部：`#examProgress`；`#examMenuBtn`（内部 3 个 `<span>` 横线，`aria-expanded` 表示抽屉状态，class `is-open` 时变 X）。
+- 题号抽屉：`#examSidebar`（`.open` 展开、`aria-hidden` 同步）、`#examBackdrop`、`#examSidebarClose`、`#examMap .exam-map-btn`（每题一个，点击跳题并关闭抽屉）、`#examBack`（返回选卷）；`body.sidebar-open` 锁滚动。
+- 答题：`#mockExam`、`#examProgress`（`第 X / N 题 · 已答 M`）、`#examProgressbar`（答题进度条，`aria-valuenow` = 已答数、`aria-valuemax` = 总题数，`#examProgressFill` 宽度 = 已答 / 总题数）、`#examQuestion`、`#examType`、`#examOptions`（4 个 `.option`，选中 class `selected`，**不得出现 `.correct/.wrong`，不得显示 `#explain`**）、`#examPrev`、`#examNext`、`#examSubmit`、`#examHint`。
+- 结果：`#mockResult`、`#resultTitle`、`#resultScore`、`#resultMeta`、`#resultReview .review-item`（含 `ok`/`wrong`，每条显示你的答案、正确答案与解析）、`#retryExam`、`#backToSelect`（打开选卷抽屉，不切换结果页）。
+- 键盘 A–D / 1–4 在模拟答题页可选项；自由刷题原有快捷键不变。
+- 验收：`qa/verify.mjs` 的 `testMockExam`（默认 Tab、选卷、答题页进度条从 0 到 100%、汉堡题号抽屉展开/关闭、点题号跳转、作答不泄露答案、未答完拦截、交卷结果/复盘、持久化、再考一次、与每日目标隔离），截图 `qa/mock-select.png`（选卷页）、`qa/mock-exam.png`（答题页）、`qa/mock-sidebar.png`（题号侧边栏）、`qa/mock-result.png`（结果页）。

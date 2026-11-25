@@ -32,13 +32,52 @@
   const $celebrate = document.getElementById("celebrate");
   const $celebrateSub = document.getElementById("celebrateSub");
   const $confetti = document.getElementById("confetti");
+  const $tabbar = document.getElementById("tabbar");
+  const $tabPractice = document.getElementById("tabPractice");
+  const $tabMock = document.getElementById("tabMock");
+  const $mockView = document.getElementById("mockView");
+  const $mockSelect = document.getElementById("mockSelect");
+  const $mockExam = document.getElementById("mockExam");
+  const $mockResult = document.getElementById("mockResult");
+  const $resumeSlot = document.getElementById("resumeSlot");
+  const $paperList = document.getElementById("paperList");
+  const $examProgress = document.getElementById("examProgress");
+  const $examProgressbar = document.getElementById("examProgressbar");
+  const $examProgressFill = document.getElementById("examProgressFill");
+  const $examQuestion = document.getElementById("examQuestion");
+  const $examType = document.getElementById("examType");
+  const $examMap = document.getElementById("examMap");
+  const $examMenuBtn = document.getElementById("examMenuBtn");
+  const $examSidebar = document.getElementById("examSidebar");
+  const $examBackdrop = document.getElementById("examBackdrop");
+  const $examSidebarClose = document.getElementById("examSidebarClose");
+  const $examBack = document.getElementById("examBack");
+  const $examOptions = document.getElementById("examOptions");
+  const $examPrev = document.getElementById("examPrev");
+  const $examNext = document.getElementById("examNext");
+  const $examSubmit = document.getElementById("examSubmit");
+  const $examHint = document.getElementById("examHint");
+  const $resultTitle = document.getElementById("resultTitle");
+  const $resultScore = document.getElementById("resultScore");
+  const $resultMeta = document.getElementById("resultMeta");
+  const $resultReview = document.getElementById("resultReview");
+  const $retryExam = document.getElementById("retryExam");
+  const $backToSelect = document.getElementById("backToSelect");
 
   let S = null; // window.AstroSelector（selector.js 加载后才有）
   let D = null; // window.AstroDaily（每日目标模块）
+  let E = null; // window.AstroExam（全真模拟模块）
   let bank = null;
   let byId = null;
   let state = null;
   let daily = null;
+  let exam = null;
+  let papers = [];
+  let mockScreen = "select"; // select | exam | result
+  let examSidebarOpen = false;
+  let examHintText = "";
+  let mockBound = false;
+  let activeTab = "practice"; // practice | mock
   let locked = false;
   let awaitingContinue = false; // 答错后展示解析，等待用户轻触继续
   let celebrating = false; // 正在播放“今日目标达成”特效
@@ -59,6 +98,8 @@
     if ($daily) $daily.hidden = true;
     if ($freeMode) $freeMode.hidden = true;
     if ($celebrate) $celebrate.hidden = true;
+    if ($tabbar) $tabbar.hidden = true;
+    if ($mockView) $mockView.hidden = true;
   }
 
   // ---------------- 启动校验（CONTRACT 8.1） ----------------
@@ -339,6 +380,459 @@
     }, CELEBRATE_FADE_MS);
   }
 
+  // ---------------- 全真模拟（exam.js + 底部 Tab） ----------------
+
+  function isExamApiValid(api) {
+    return (
+      !!api &&
+      typeof api === "object" &&
+      typeof api.EXAM_STORAGE_KEY === "string" &&
+      api.EXAM_STORAGE_KEY !== "" &&
+      typeof api.buildPapers === "function" &&
+      typeof api.createExam === "function" &&
+      typeof api.normalizeExam === "function" &&
+      typeof api.selectAnswer === "function" &&
+      typeof api.moveTo === "function" &&
+      typeof api.answeredCount === "function" &&
+      typeof api.isComplete === "function" &&
+      typeof api.submit === "function" &&
+      typeof api.score === "function" &&
+      typeof api.review === "function"
+    );
+  }
+
+  // 解析文本里的 **加粗**；只构建 DOM，不把数据当 HTML 注入。
+  function appendRichText(container, text) {
+    container.textContent = "";
+    String(text || "")
+      .split("**")
+      .forEach(function (part, index) {
+        if (index % 2 === 1) {
+          const strong = document.createElement("strong");
+          strong.textContent = part;
+          container.appendChild(strong);
+        } else {
+          container.appendChild(document.createTextNode(part));
+        }
+      });
+  }
+
+  function saveExam() {
+    try {
+      if (exam) {
+        window.localStorage.setItem(
+          E.EXAM_STORAGE_KEY,
+          JSON.stringify(exam)
+        );
+      } else {
+        window.localStorage.removeItem(E.EXAM_STORAGE_KEY);
+      }
+    } catch (err) {
+      /* 存储不可用时忽略，本次运行仍可继续模拟 */
+    }
+  }
+
+  function setExam(next) {
+    exam = next;
+    saveExam();
+  }
+
+  // 启动时恢复上次模拟：合法则恢复进度/成绩页，否则清掉坏数据回到选卷页。
+  function loadExam() {
+    const raw = readStored(E.EXAM_STORAGE_KEY);
+    const normalized = E.normalizeExam(raw, bank);
+    if (normalized) {
+      exam = normalized;
+      mockScreen = normalized.submitted ? "result" : "exam";
+    } else {
+      exam = null;
+      mockScreen = "select";
+      if (raw !== null) {
+        try {
+          window.localStorage.removeItem(E.EXAM_STORAGE_KEY);
+        } catch (err) {
+          /* 忽略 */
+        }
+      }
+    }
+  }
+
+  function setExamHint(text) {
+    examHintText = text || "";
+    if (!$examHint) return;
+    $examHint.textContent = examHintText;
+    $examHint.hidden = examHintText === "";
+  }
+
+  function setActiveTab(tab, options) {
+    if (tab !== "practice" && tab !== "mock") return;
+    if (examSidebarOpen) closeExamSidebar();
+    activeTab = tab;
+    $quiz.hidden = tab !== "practice";
+    $mockView.hidden = tab !== "mock";
+    $tabPractice.classList.toggle("is-active", tab === "practice");
+    $tabMock.classList.toggle("is-active", tab === "mock");
+    $tabPractice.setAttribute("aria-selected", String(tab === "practice"));
+    $tabMock.setAttribute("aria-selected", String(tab === "mock"));
+    if (tab === "mock") renderMock();
+    if (!options || options.scroll !== false) window.scrollTo(0, 0);
+  }
+
+  function bindMockEvents() {
+    if (mockBound) return;
+    mockBound = true;
+    $tabPractice.addEventListener("click", function () {
+      setActiveTab("practice");
+    });
+    $tabMock.addEventListener("click", function () {
+      setActiveTab("mock");
+    });
+    $examMenuBtn.addEventListener("click", function () {
+      if (examSidebarOpen) closeExamSidebar();
+      else openExamSidebar();
+    });
+    $examSidebarClose.addEventListener("click", closeExamSidebar);
+    $examBackdrop.addEventListener("click", closeExamSidebar);
+    $examBack.addEventListener("click", function () {
+      closeExamSidebar();
+      mockScreen = "select";
+      examHintText = "";
+      renderMock();
+      window.scrollTo(0, 0);
+    });
+    $examPrev.addEventListener("click", function () {
+      goExam(exam ? exam.index - 1 : 0);
+    });
+    $examNext.addEventListener("click", function () {
+      goExam(exam ? exam.index + 1 : 0);
+    });
+    $examSubmit.addEventListener("click", submitExam);
+    $retryExam.addEventListener("click", retryExam);
+    $backToSelect.addEventListener("click", function () {
+      mockScreen = "select";
+      examHintText = "";
+      renderMock();
+      window.scrollTo(0, 0);
+    });
+  }
+
+  function openExamSidebar() {
+    if (!exam || exam.submitted) return;
+    examSidebarOpen = true;
+    $examSidebar.classList.add("open");
+    $examSidebar.setAttribute("aria-hidden", "false");
+    $examBackdrop.hidden = false;
+    $examMenuBtn.classList.add("is-open");
+    $examMenuBtn.setAttribute("aria-expanded", "true");
+    document.body.classList.add("sidebar-open");
+    // 让当前题号在抽屉中可见
+    const current = $examMap.querySelector(".exam-map-btn.current");
+    if (current && current.scrollIntoView) {
+      current.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }
+
+  function closeExamSidebar() {
+    if (!examSidebarOpen) return;
+    examSidebarOpen = false;
+    $examSidebar.classList.remove("open");
+    $examSidebar.setAttribute("aria-hidden", "true");
+    $examBackdrop.hidden = true;
+    $examMenuBtn.classList.remove("is-open");
+    $examMenuBtn.setAttribute("aria-expanded", "false");
+    document.body.classList.remove("sidebar-open");
+  }
+
+  function renderMock() {
+    if (!E) return;
+    if (!exam) {
+      mockScreen = "select";
+    } else if (mockScreen === "exam" && exam.submitted) {
+      mockScreen = "result";
+    } else if (mockScreen === "result" && !exam.submitted) {
+      mockScreen = "exam";
+    }
+    $mockSelect.hidden = mockScreen !== "select";
+    $mockExam.hidden = mockScreen !== "exam";
+    $mockResult.hidden = mockScreen !== "result";
+    if (mockScreen === "select") renderPapers();
+    else if (mockScreen === "exam") renderExam();
+    else renderResult();
+  }
+
+  function renderResumeCard() {
+    $resumeSlot.textContent = "";
+    if (!exam) {
+      $resumeSlot.hidden = true;
+      return;
+    }
+    $resumeSlot.hidden = false;
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "resume-card";
+    const main = document.createElement("span");
+    main.className = "resume-card-main";
+    const title = document.createElement("span");
+    title.className = "resume-card-title";
+    const sub = document.createElement("span");
+    sub.className = "resume-card-sub";
+    const arrow = document.createElement("span");
+    arrow.className = "resume-card-arrow";
+    arrow.textContent = "›";
+    if (exam.submitted) {
+      const result = E.score(exam, bank);
+      title.textContent = "查看上次成绩：" + exam.year + " 年";
+      sub.textContent =
+        "正确 " +
+        result.correct +
+        " / " +
+        result.total +
+        " · 正确率 " +
+        Math.round(result.rate * 100) +
+        "%";
+      card.addEventListener("click", function () {
+        mockScreen = "result";
+        renderMock();
+        window.scrollTo(0, 0);
+      });
+    } else {
+      title.textContent = "继续上次模拟：" + exam.year + " 年";
+      sub.textContent =
+        "第 " +
+        (exam.index + 1) +
+        " / " +
+        exam.ids.length +
+        " 题 · 已答 " +
+        E.answeredCount(exam);
+      card.addEventListener("click", function () {
+        mockScreen = "exam";
+        renderMock();
+        window.scrollTo(0, 0);
+      });
+    }
+    main.append(title, sub);
+    card.append(main, arrow);
+    $resumeSlot.appendChild(card);
+  }
+
+  function renderPapers() {
+    renderResumeCard();
+    $paperList.textContent = "";
+    papers.forEach(function (paper) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "paper-card";
+      const year = document.createElement("span");
+      year.className = "paper-year";
+      year.textContent = paper.year + " 年";
+      const count = document.createElement("span");
+      count.className = "paper-count";
+      count.textContent = paper.total + " 题";
+      card.append(year, count);
+      if (exam && exam.year === paper.year) {
+        const status = document.createElement("span");
+        status.className = "paper-status";
+        status.textContent = exam.submitted
+          ? "上次已交卷"
+          : "进行中 " + E.answeredCount(exam) + " / " + paper.total;
+        card.appendChild(status);
+      }
+      card.addEventListener("click", function () {
+        startPaper(paper.year);
+      });
+      $paperList.appendChild(card);
+    });
+  }
+
+  function startPaper(year) {
+    if (!E) return;
+    if (exam && !exam.submitted && exam.year === String(year)) {
+      mockScreen = "exam";
+      renderMock();
+      closeExamSidebar();
+      window.scrollTo(0, 0);
+      return;
+    }
+    const next = E.createExam(bank, year, Date.now());
+    if (!next) return;
+    setExam(next);
+    mockScreen = "exam";
+    examHintText = "";
+    renderMock();
+    closeExamSidebar();
+    window.scrollTo(0, 0);
+  }
+
+  function renderExam() {
+    if (!exam) {
+      mockScreen = "select";
+      renderMock();
+      return;
+    }
+    const total = exam.ids.length;
+    const index = exam.index;
+    const item = byId.get(exam.ids[index]);
+    if (!item) {
+      setExam(null);
+      mockScreen = "select";
+      renderMock();
+      return;
+    }
+    const answered = E.answeredCount(exam);
+    $examProgress.textContent =
+      "第 " + (index + 1) + " / " + total + " 题 · 已答 " + answered;
+    if ($examProgressFill) {
+      $examProgressFill.style.width = (answered / total) * 100 + "%";
+    }
+    if ($examProgressbar) {
+      $examProgressbar.setAttribute("aria-valuemax", String(total));
+      $examProgressbar.setAttribute("aria-valuenow", String(answered));
+      $examProgressbar.setAttribute(
+        "aria-valuetext",
+        "已答 " + answered + " / " + total
+      );
+    }
+    $examQuestion.textContent = item.q;
+    $examType.textContent = "类别：" + item.type;
+
+    $examOptions.textContent = "";
+    item.options.forEach(function (text, choice) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "option";
+      if (exam.answers[index] === choice) button.classList.add("selected");
+      const letter = document.createElement("span");
+      letter.className = "letter";
+      letter.textContent = LETTERS[choice];
+      const label = document.createElement("span");
+      label.className = "option-text";
+      label.textContent = text;
+      button.append(letter, label);
+      button.addEventListener("click", function () {
+        chooseExamOption(choice);
+      });
+      $examOptions.appendChild(button);
+    });
+
+    $examMap.textContent = "";
+    exam.ids.forEach(function (id, i) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "exam-map-btn";
+      if (i === index) button.classList.add("current");
+      if (exam.answers[i] !== null) button.classList.add("answered");
+      button.textContent = String(i + 1);
+      button.setAttribute("aria-label", "第 " + (i + 1) + " 题");
+      button.addEventListener("click", function () {
+        goExam(i);
+        closeExamSidebar();
+      });
+      $examMap.appendChild(button);
+    });
+
+    $examPrev.disabled = index === 0;
+    $examNext.hidden = index === total - 1;
+    $examSubmit.hidden = false;
+    setExamHint(examHintText);
+  }
+
+  function chooseExamOption(choice) {
+    if (!exam || exam.submitted) return;
+    const next = E.selectAnswer(exam, exam.index, choice);
+    if (next === exam) return;
+    setExam(next);
+    examHintText = "";
+    renderExam();
+  }
+
+  function goExam(index) {
+    if (!exam) return;
+    const next = E.moveTo(exam, index);
+    if (next === exam) return;
+    setExam(next);
+    examHintText = "";
+    renderExam();
+    window.scrollTo(0, 0);
+  }
+
+  function submitExam() {
+    if (!exam) return;
+    if (!E.isComplete(exam)) {
+      const missing = exam.ids.length - E.answeredCount(exam);
+      setExamHint("还有 " + missing + " 题未答，请完成全部题目后再交卷。");
+      return;
+    }
+    const result = E.submit(exam, Date.now());
+    if (!result.submittedNow) return;
+    setExam(result.state);
+    mockScreen = "result";
+    examHintText = "";
+    renderMock();
+    window.scrollTo(0, 0);
+  }
+
+  function renderResult() {
+    if (!exam || !exam.submitted) {
+      mockScreen = "select";
+      renderMock();
+      return;
+    }
+    const result = E.score(exam, bank);
+    $resultTitle.textContent = exam.year + " 年 · 模拟结果";
+    $resultScore.textContent = "正确 " + result.correct + " / " + result.total;
+    $resultMeta.textContent =
+      "正确率 " +
+      Math.round(result.rate * 100) +
+      "% · 答错 " +
+      result.wrong +
+      " · 未答 " +
+      result.unanswered;
+    $resultReview.textContent = "";
+    E.review(exam, bank).forEach(function (row) {
+      const wrap = document.createElement("div");
+      wrap.className = "review-item " + (row.ok ? "ok" : "wrong");
+      const question = document.createElement("div");
+      question.className = "review-q";
+      question.textContent =
+        "第 " + (row.index + 1) + " 题 · " + (row.item ? row.item.q : "题目缺失");
+      const choiceLine = document.createElement("div");
+      choiceLine.className =
+        "review-line " + (row.ok ? "ok-text" : "wrong-text");
+      choiceLine.textContent =
+        "你的答案：" +
+        (row.choice === null
+          ? "未作答"
+          : LETTERS[row.choice] + ". " + (row.choiceText || ""));
+      const answerLine = document.createElement("div");
+      answerLine.className = "review-line";
+      answerLine.textContent =
+        "正确答案：" +
+        (row.item
+          ? LETTERS[row.item.answer] + ". " + (row.answerText || "")
+          : "—");
+      wrap.append(question, choiceLine, answerLine);
+      if (row.item && row.item.explain) {
+        const explain = document.createElement("div");
+        explain.className = "review-explain";
+        appendRichText(explain, row.item.explain);
+        wrap.appendChild(explain);
+      }
+      $resultReview.appendChild(wrap);
+    });
+  }
+
+  function retryExam() {
+    if (!exam || !E) return;
+    const next = E.createExam(bank, exam.year, Date.now());
+    if (!next) return;
+    setExam(next);
+    mockScreen = "exam";
+    examHintText = "";
+    renderMock();
+    closeExamSidebar();
+    window.scrollTo(0, 0);
+  }
+
   function isValidV3(value) {
     if (!isPlainObject(value)) return false;
     if (typeof value.currentId !== "string" || !byId.has(value.currentId)) {
@@ -495,6 +989,17 @@
     }
     D = dailyApi;
 
+    const examApi = window.AstroExam;
+    if (!examApi) {
+      showLoadFailure("exam.js 加载失败，window.AstroExam 缺失");
+      return;
+    }
+    if (!isExamApiValid(examApi)) {
+      showLoadFailure("window.AstroExam 接口不完整");
+      return;
+    }
+    E = examApi;
+
     bank = window.QUESTION_BANK;
     const bankProblem = validateBank(bank);
     if (bankProblem) {
@@ -542,6 +1047,11 @@
     renderDaily();
     scheduleMidnightReset();
     render();
+
+    loadExam();
+    papers = E.buildPapers(bank);
+    bindMockEvents();
+    setActiveTab("practice", { scroll: false });
   }
 
   // ---------------- 渲染与作答 ----------------
@@ -597,16 +1107,7 @@
   // 解析文本来自 data 的 explain，只含少量 **加粗** 标记；
   // 用 textContent 逐段构建，避免把数据当 HTML 注入。
   function setExplanation(text) {
-    $explainText.textContent = "";
-    String(text || "").split("**").forEach(function (part, index) {
-      if (index % 2 === 1) {
-        const strong = document.createElement("strong");
-        strong.textContent = part;
-        $explainText.appendChild(strong);
-      } else {
-        $explainText.appendChild(document.createTextNode(part));
-      }
-    });
+    appendRichText($explainText, text);
     $explain.hidden = false;
     $explainHint.hidden = true;
     requestAnimationFrame(function () {
@@ -637,7 +1138,7 @@
 
   // 答错并展示解析后，轻触/按键继续（由用户控制阅读时间）
   function continueAfterExplanation(event) {
-    if (!awaitingContinue) return;
+    if (!awaitingContinue || activeTab !== "practice") return;
     if (event) {
       if (
         event.type === "keydown" &&
@@ -653,7 +1154,7 @@
   }
 
   function choose(choice) {
-    if (locked || !state) return;
+    if (locked || !state || activeTab !== "practice") return;
     locked = true;
 
     const item = currentItem();
@@ -699,6 +1200,14 @@
   document.addEventListener("pointerdown", continueAfterExplanation, true);
   document.addEventListener("keydown", continueAfterExplanation, true);
 
+  // Esc 关闭题号抽屉
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && examSidebarOpen) {
+      event.preventDefault();
+      closeExamSidebar();
+    }
+  });
+
   // 完成特效展示期间：轻触可提前跳过（仍会淡出后进入自由刷题）
   if ($celebrate) {
     $celebrate.addEventListener("pointerdown", function (event) {
@@ -717,16 +1226,24 @@
     scheduleMidnightReset();
   });
 
-  // 桌面/外接键盘快捷作答（A/B/C/D 或 1/2/3/4），界面不展示任何额外文字
+  // 桌面/外接键盘快捷作答（A/B/C/D 或 1/2/3/4）：
+  // 自由刷题 / 全真模拟答题页均可用；界面不展示额外文字。
   document.addEventListener("keydown", function (event) {
-    if (awaitingContinue) return;
+    if (examSidebarOpen || awaitingContinue) return;
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = String(event.key || "").toUpperCase();
     let choice = LETTERS.indexOf(key);
     if (choice === -1 && "1234".indexOf(key) !== -1) {
       choice = Number(key) - 1;
     }
-    if (choice >= 0 && choice < 4) {
+    if (choice < 0 || choice >= 4) return;
+    if (activeTab === "mock") {
+      if (mockScreen !== "exam" || !exam || exam.submitted) return;
+      event.preventDefault();
+      chooseExamOption(choice);
+      return;
+    }
+    if (activeTab === "practice") {
       event.preventDefault();
       choose(choice);
     }
