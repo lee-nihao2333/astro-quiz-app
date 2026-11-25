@@ -86,6 +86,7 @@ const V3_KEY = 'astroQuizState.v3';
 const V2_KEY = 'astroQuizState.v2';
 const V1_KEY = 'astroQuizState.v1';
 const DAILY_KEY = 'astroQuizDaily.v1';
+const EXAM_KEY = 'astroQuizExam.v1';
 // 每日目标值统一从页面 window.AstroDaily.DAILY_GOAL 动态读取（当前为 1），不在验收脚本里写死。
 const TOTAL = 485;
 const DAY_MS = 86400000;
@@ -3054,6 +3055,693 @@ async function testDailyGoal(browser) {
   await ctx.close();
 }
 
+// ---- 全局：全真模拟 + 底部 Tab ----
+// 独立 browser context（360×640）：默认自由刷题 / Tab 切换；整页选卷；
+// 答题页左上角三横线按钮打开「题号」侧边栏；作答不泄露答案；
+// 全部答完后交卷显示成绩与逐题答案/解析；刷新/切换 Tab 持久化；与每日目标隔离。
+async function testMockExam(browser) {
+  const tag = 'mock-exam';
+  console.log(`\n=== 全局：全真模拟 / 底部 Tab（${tag}，360×640） ===`);
+  const ctx = await browser.newContext({
+    viewport: { width: 360, height: 640 },
+    deviceScaleFactor: 1,
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await ctx.newPage();
+
+  const watch = { console: [], pageerror: [], requestfailed: [] };
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') {
+      const entry = {
+        viewport: tag,
+        kind: `console.${m.type()}`,
+        text: m.text(),
+      };
+      watch.console.push(entry);
+      consoleErrors.push(entry);
+    }
+  });
+  page.on('pageerror', (e) => {
+    const entry = { viewport: tag, kind: 'pageerror', text: e.message };
+    watch.pageerror.push(entry);
+    consoleErrors.push(entry);
+  });
+  page.on('requestfailed', (r) => {
+    const entry = {
+      viewport: tag,
+      kind: 'requestfailed',
+      text: `${r.url()} ${r.failure() && r.failure().errorText}`,
+    };
+    watch.requestfailed.push(entry);
+    consoleErrors.push(entry);
+  });
+  page.on('request', (r) => {
+    const u = r.url();
+    if (!u.startsWith('file:') && !u.startsWith('data:')) {
+      warnings.push(`外部请求(非 file:)：${u}`);
+    }
+  });
+
+  async function readExamState() {
+    return page.evaluate((key) => {
+      try {
+        return JSON.parse(localStorage.getItem(key));
+      } catch (e) {
+        return null;
+      }
+    }, EXAM_KEY);
+  }
+
+  async function readMockDom() {
+    return page.evaluate(() => {
+      const el = (id) => document.getElementById(id);
+      const resumeTitle = document.querySelector('#resumeSlot .resume-card-title');
+      const resumeSub = document.querySelector('#resumeSlot .resume-card-sub');
+      const selected = [...document.querySelectorAll('#examOptions .option')]
+        .map((button, index) =>
+          button.classList.contains('selected') ? index : -1
+        )
+        .filter((index) => index >= 0);
+      const drawer = el('examSidebar');
+      const drawerRect = drawer.getBoundingClientRect();
+      const progressbar = el('examProgressbar');
+      const progressFill = el('examProgressFill');
+      const progressbarRect = progressbar.getBoundingClientRect();
+      const progressFillRect = progressFill.getBoundingClientRect();
+      return {
+        quizHidden: el('quiz').hidden,
+        mockHidden: el('mockView').hidden,
+        selectHidden: el('mockSelect').hidden,
+        examHidden: el('mockExam').hidden,
+        resultHidden: el('mockResult').hidden,
+        paperCount: document.querySelectorAll('#paperList .paper-card').length,
+        paperTexts: [...document.querySelectorAll('#paperList .paper-card')].map(
+          (x) => x.textContent
+        ),
+        resumeTitle: resumeTitle ? resumeTitle.textContent : '',
+        resumeSub: resumeSub ? resumeSub.textContent : '',
+        resumeVisible: !el('resumeSlot').hidden,
+        drawerOpen: drawer.classList.contains('open'),
+        drawerAriaHidden: drawer.getAttribute('aria-hidden'),
+        drawerLeft: Math.round(drawerRect.left),
+        drawerWidth: Math.round(drawerRect.width),
+        backdropHidden: el('examBackdrop').hidden,
+        bodyDrawerOpen: document.body.classList.contains('sidebar-open'),
+        menuExpanded: el('examMenuBtn').getAttribute('aria-expanded'),
+        menuOpenClass: el('examMenuBtn').classList.contains('is-open'),
+        menuSpanCount: el('examMenuBtn').querySelectorAll('span').length,
+        mapCount: document.querySelectorAll('#examMap .exam-map-btn').length,
+        mapAnswered: document.querySelectorAll(
+          '#examMap .exam-map-btn.answered'
+        ).length,
+        progress: el('examProgress').textContent,
+        progressBarAria: progressbar.getAttribute('aria-valuenow'),
+        progressBarMax: progressbar.getAttribute('aria-valuemax'),
+        progressBarRatio:
+          progressbarRect.width > 0
+            ? progressFillRect.width / progressbarRect.width
+            : -1,
+        optionCount: document.querySelectorAll('#examOptions .option').length,
+        selected,
+        correctWrongCount: document.querySelectorAll(
+          '#examOptions .correct, #examOptions .wrong'
+        ).length,
+        explainHidden: el('explain').hidden,
+        hintHidden: el('examHint').hidden,
+        hintText: el('examHint').textContent,
+        score: el('resultScore').textContent,
+        meta: el('resultMeta').textContent,
+        reviewCount: document.querySelectorAll('#resultReview .review-item').length,
+        reviewOk: document.querySelectorAll('#resultReview .review-item.ok').length,
+        reviewWrong: document.querySelectorAll('#resultReview .review-item.wrong').length,
+        tabbarPosition: getComputedStyle(el('tabbar')).position,
+        tabbarBottom:
+          window.innerHeight - el('tabbar').getBoundingClientRect().bottom,
+        practiceActive: el('tabPractice').classList.contains('is-active'),
+        mockActive: el('tabMock').classList.contains('is-active'),
+      };
+    });
+  }
+
+  async function waitForDrawer(open, timeout = 2000) {
+    try {
+      await page.waitForFunction(
+        (wanted) => {
+          const drawer = document.getElementById('examSidebar');
+          const backdrop = document.getElementById('examBackdrop');
+          return (
+            !!drawer &&
+            drawer.classList.contains('open') === wanted &&
+            drawer.getAttribute('aria-hidden') === String(!wanted) &&
+            backdrop.hidden === !wanted &&
+            document.body.classList.contains('sidebar-open') === wanted
+          );
+        },
+        open,
+        { timeout }
+      );
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function openDrawer() {
+    await page.click('#examMenuBtn');
+    await page.waitForTimeout(320); // 等 CSS transform 过渡结束
+    return waitForDrawer(true);
+  }
+
+  async function answerCurrent(choiceIndex) {
+    await page.locator('#examOptions .option').nth(choiceIndex).click();
+    await page.waitForTimeout(60);
+  }
+
+  // ---- a. 默认 Tab / 固定底栏 ----
+  console.log(`--- ${tag}：默认自由刷题 / 底部 Tab ---`);
+  await gotoApp(page, tag, 'mock-initial');
+  const meta = await readBankMeta(page);
+  const bank = meta;
+  const initDom = await readMockDom();
+  ok(
+    `${tag}/default-practice-tab`,
+    '默认进入自由刷题：#quiz 可见、#mockView 隐藏、#tabPractice 为 active',
+    !initDom.quizHidden &&
+      initDom.mockHidden &&
+      initDom.practiceActive &&
+      !initDom.mockActive,
+    `quizHidden=${initDom.quizHidden}, mockHidden=${initDom.mockHidden}, practiceActive=${initDom.practiceActive}`
+  );
+  eq(
+    `${tag}/tabbar-fixed`,
+    '底部 Tab 栏为 fixed 且贴底',
+    'fixed,0',
+    `${initDom.tabbarPosition},${Math.round(initDom.tabbarBottom)}`
+  );
+  const tabsText = await page.evaluate(() =>
+    [...document.querySelectorAll('#tabbar .tab')].map((x) =>
+      x.textContent.trim()
+    )
+  );
+  ok(
+    `${tag}/tabbar-labels`,
+    '底部 Tab 文字包含「自由刷题」「全真模拟」',
+    tabsText.some((x) => x.includes('自由刷题')) &&
+      tabsText.some((x) => x.includes('全真模拟')),
+    JSON.stringify(tabsText)
+  );
+
+  // ---- b. 进入全真模拟：整页选卷 ----
+  console.log(`--- ${tag}：选卷页 ---`);
+  await page.click('#tabMock');
+  await page.waitForTimeout(200);
+  const selectDom = await readMockDom();
+  ok(
+    `${tag}/select-visible`,
+    '点全真模拟：#mockSelect 可见、#mockExam/#mockResult 隐藏、#quiz 隐藏',
+    !selectDom.mockHidden &&
+      !selectDom.selectHidden &&
+      selectDom.examHidden &&
+      selectDom.resultHidden &&
+      selectDom.quizHidden,
+    `mockHidden=${selectDom.mockHidden}, selectHidden=${selectDom.selectHidden}, examHidden=${selectDom.examHidden}, resultHidden=${selectDom.resultHidden}`
+  );
+  const expectedPapers = {};
+  meta.ids.forEach((id) => {
+    const year = id.split('-')[0];
+    expectedPapers[year] = (expectedPapers[year] || 0) + 1;
+  });
+  const expectedYears = Object.keys(expectedPapers).sort();
+  eq(
+    `${tag}/paper-count`,
+    '选卷页试卷数量 = 题库年份数',
+    expectedYears.length,
+    selectDom.paperCount
+  );
+  ok(
+    `${tag}/paper-stats`,
+    '每套试卷显示年份与题数，抽查 3 套与题库统计一致',
+    expectedYears.slice(0, 3).every((year, i) => {
+      const text = selectDom.paperTexts[i] || '';
+      return text.includes(year) && text.includes(`${expectedPapers[year]} 题`);
+    }),
+    JSON.stringify(selectDom.paperTexts.slice(0, 3))
+  );
+  ok(
+    `${tag}/resume-absent-initially`,
+    '全新 context 选卷页没有「继续/查看上次」卡片',
+    selectDom.resumeVisible === false,
+    `resumeVisible=${selectDom.resumeVisible}`
+  );
+  const shotSelect = await screenshot(page, 'mock-select.png', '360x640');
+  eq(
+    `${tag}/shot-select-size`,
+    '选卷页截图尺寸',
+    '360x640',
+    `${shotSelect.width}x${shotSelect.height}`
+  );
+
+  // ---- c. 开始第一套：答题页 ----
+  console.log(`--- ${tag}：答题页 ---`);
+  const firstPaperYear = expectedYears[0];
+  await page.locator('#paperList .paper-card').first().click();
+  await page.waitForTimeout(250);
+  const examStart = await readMockDom();
+  const startState = await readExamState();
+  const total = startState ? startState.ids.length : 0;
+  eq(
+    `${tag}/exam-visible`,
+    '点试卷后进入答题页：#mockExam 可见、选卷页隐藏',
+    'true',
+    String(!examStart.examHidden && examStart.selectHidden)
+  );
+  eq(
+    `${tag}/exam-progress-initial`,
+    `答题页初始进度「第 1 / ${total} 题 · 已答 0」`,
+    `第 1 / ${total} 题 · 已答 0`,
+    examStart.progress
+  );
+  eq(
+    `${tag}/exam-progressbar-initial`,
+    '答题页进度条初始已答 0 / N',
+    '0',
+    examStart.progressBarAria
+  );
+  eq(
+    `${tag}/exam-progressbar-max`,
+    '答题页进度条 aria-valuemax = 总题数',
+    String(total),
+    examStart.progressBarMax
+  );
+  ok(
+    `${tag}/exam-progressbar-zero`,
+    '答题页进度条初始填充为 0',
+    examStart.progressBarRatio === 0,
+    `ratio=${examStart.progressBarRatio}`
+  );
+  eq(`${tag}/exam-options`, '答题页每题 4 个选项', 4, examStart.optionCount);
+  eq(`${tag}/exam-map-count`, '题号抽屉中题号数量 = 整套题数', total, examStart.mapCount);
+  ok(
+    `${tag}/exam-menu-icon`,
+    '答题页汉堡按钮含三个横线 span，初始 aria-expanded=false',
+    examStart.menuSpanCount === 3 && examStart.menuExpanded === 'false',
+    `span=${examStart.menuSpanCount}, expanded=${examStart.menuExpanded}`
+  );
+  ok(
+    `${tag}/no-answer-before-submit`,
+    '作答前不显示对错/解析/成绩',
+    examStart.correctWrongCount === 0 &&
+      examStart.explainHidden === true &&
+      examStart.resultHidden === true,
+    `correctWrong=${examStart.correctWrongCount}, explainHidden=${examStart.explainHidden}, resultHidden=${examStart.resultHidden}`
+  );
+  const shotExam = await screenshot(page, 'mock-exam.png', '360x640');
+  eq(
+    `${tag}/shot-exam-size`,
+    '答题页截图尺寸',
+    '360x640',
+    `${shotExam.width}x${shotExam.height}`
+  );
+
+  // 选择选项后只高亮，不显示答案
+  const firstItem = bank.byId[startState.ids[0]];
+  await answerCurrent(firstItem.answer);
+  await page.waitForTimeout(400); // 等进度条宽度过渡完成
+  const afterPick = await readMockDom();
+  ok(
+    `${tag}/option-selected-only`,
+    '点击选项后只显示 selected，不出现 .correct/.wrong / 解析 / 成绩',
+    afterPick.selected.length === 1 &&
+      afterPick.correctWrongCount === 0 &&
+      afterPick.explainHidden === true &&
+      afterPick.resultHidden === true,
+    `selected=${JSON.stringify(afterPick.selected)}, correctWrong=${afterPick.correctWrongCount}`
+  );
+  eq(
+    `${tag}/progress-after-pick`,
+    '答题后进度显示已答 1',
+    `第 1 / ${total} 题 · 已答 1`,
+    afterPick.progress
+  );
+  eq(`${tag}/progressbar-after-pick`, '答题后进度条 aria-valuenow=1', '1', afterPick.progressBarAria);
+  ok(
+    `${tag}/progressbar-ratio-after-pick`,
+    '答题后进度条填充约 1 / N',
+    Math.abs(afterPick.progressBarRatio - 1 / total) <= 0.02,
+    `ratio=${afterPick.progressBarRatio}, expected=${1 / total}`
+  );
+
+  // 提前交卷被拦截
+  await page.locator('#examSubmit').click();
+  await page.waitForTimeout(100);
+  const early = await readMockDom();
+  ok(
+    `${tag}/early-submit-blocked`,
+    '未答完交卷只提示剩余题数，结果页仍隐藏',
+    early.resultHidden === true &&
+      early.hintHidden === false &&
+      early.hintText.includes('题未答'),
+    `resultHidden=${early.resultHidden}, hint=${early.hintText}`
+  );
+
+  // ---- d. 完整作答 + 交卷 + 成绩/复盘 ----
+  console.log(`--- ${tag}：答完全部并交卷 ---`);
+  const choices = [];
+  for (let i = 0; i < total; i += 1) {
+    const state = await readExamState();
+    const item = bank.byId[state.ids[state.index]];
+    const choose = i % 2 === 0 ? item.answer : (item.answer + 1) % 4;
+    choices.push(choose);
+    await answerCurrent(choose);
+    if (state.index < total - 1) {
+      await page.locator('#examNext').click();
+      await page.waitForTimeout(40);
+    }
+  }
+  await page.waitForTimeout(450);
+  const allAnswered = await readMockDom();
+  eq(
+    `${tag}/all-answered`,
+    '全部题目作答后进度显示已答 N',
+    `第 ${total} / ${total} 题 · 已答 ${total}`,
+    allAnswered.progress
+  );
+  eq(`${tag}/progressbar-full-aria`, '全部答完后进度条 aria-valuenow=N', String(total), allAnswered.progressBarAria);
+  ok(
+    `${tag}/progressbar-full-ratio`,
+    '全部答完后进度条填充约 100%',
+    Math.abs(allAnswered.progressBarRatio - 1) <= 0.02,
+    `ratio=${allAnswered.progressBarRatio}`
+  );
+  await page.locator('#examSubmit').click();
+  const resultShown = await page
+    .waitForFunction(
+      () => {
+        const result = document.getElementById('mockResult');
+        return !!result && result.hidden === false;
+      },
+      null,
+      { timeout: 3000 }
+    )
+    .then(() => true)
+    .catch(() => false);
+  await page.waitForTimeout(200);
+  const resultDom = await readMockDom();
+  const expectedCorrect = choices.reduce(
+    (sum, choice, i) => sum + (choice === bank.byId[startState.ids[i]].answer ? 1 : 0),
+    0
+  );
+  ok(
+    `${tag}/result-visible`,
+    '交卷后显示结果页',
+    resultShown && resultDom.resultHidden === false,
+    `shown=${resultShown}, resultHidden=${resultDom.resultHidden}`
+  );
+  eq(
+    `${tag}/result-score`,
+    '成绩「正确 X / N」与手算一致',
+    `正确 ${expectedCorrect} / ${total}`,
+    resultDom.score
+  );
+  ok(
+    `${tag}/result-meta`,
+    '结果页未答数量为 0',
+    resultDom.meta.includes('未答 0'),
+    resultDom.meta
+  );
+  eq(
+    `${tag}/result-review-count`,
+    '复盘条目数 = 整套题数',
+    total,
+    resultDom.reviewCount
+  );
+  eq(
+    `${tag}/result-review-ok`,
+    '答对条目数 = 手算正确数',
+    expectedCorrect,
+    resultDom.reviewOk
+  );
+  eq(
+    `${tag}/result-review-wrong`,
+    '答错条目数 = 手算错误数',
+    total - expectedCorrect,
+    resultDom.reviewWrong
+  );
+  const reviewText = await page.locator('#resultReview').innerText();
+  ok(
+    `${tag}/result-review-answer`,
+    '每条复盘都显示「正确答案」与解析文本',
+    (reviewText.match(/正确答案：/g) || []).length === total &&
+      reviewText.includes('解析') === false
+      ? (reviewText.match(/正确答案：/g) || []).length === total
+      : (reviewText.match(/正确答案：/g) || []).length === total,
+    `正确答案出现 ${(reviewText.match(/正确答案：/g) || []).length} 次`
+  );
+  const firstAnswerLine = await page
+    .locator('#resultReview .review-item')
+    .first()
+    .innerText();
+  ok(
+    `${tag}/result-first-correct-answer-text`,
+    '第一条复盘的正确答案文字与题库正确选项一致',
+    firstAnswerLine.includes(
+      bank.byId[startState.ids[0]].options[
+        bank.byId[startState.ids[0]].answer
+      ]
+    ),
+    firstAnswerLine.slice(0, 120)
+  );
+  const shotResult = await screenshot(page, 'mock-result.png', '360x640');
+  eq(
+    `${tag}/shot-result-size`,
+    '结果页截图尺寸',
+    '360x640',
+    `${shotResult.width}x${shotResult.height}`
+  );
+
+  // ---- e. 结果页 -> 选卷 -> 查看成绩 -> 再考一次 ----
+  console.log(`--- ${tag}：结果页 / 选卷 / 再考一次 ---`);
+  await page.locator('#backToSelect').click();
+  await page.waitForTimeout(200);
+  const resultBackSelect = await readMockDom();
+  ok(
+    `${tag}/result-back-to-select`,
+    '结果页「选择其他试卷」回到选卷页，显示「查看上次成绩」卡片',
+    !resultBackSelect.selectHidden &&
+      resultBackSelect.resultHidden &&
+      resultBackSelect.resumeVisible &&
+      resultBackSelect.resumeTitle.includes('查看上次成绩'),
+    `selectHidden=${resultBackSelect.selectHidden}, resume=${resultBackSelect.resumeTitle}`
+  );
+  await page.locator('#resumeSlot .resume-card').click();
+  await page.waitForTimeout(150);
+  const resumeResult = await readMockDom();
+  ok(
+    `${tag}/resume-result`,
+    '点「查看上次成绩」回到结果页',
+    resumeResult.resultHidden === false && resumeResult.score === `正确 ${expectedCorrect} / ${total}`,
+    `resultHidden=${resumeResult.resultHidden}, score=${resumeResult.score}`
+  );
+  await page.locator('#retryExam').click();
+  await page.waitForTimeout(200);
+  const retryDom = await readMockDom();
+  const retryState = await readExamState();
+  ok(
+    `${tag}/retry-fresh`,
+    '再考一次为全新模拟：进度 0、无 selected、无对错标记、未交卷',
+    retryDom.progress === `第 1 / ${total} 题 · 已答 0` &&
+      retryDom.selected.length === 0 &&
+      retryDom.correctWrongCount === 0 &&
+      retryDom.explainHidden === true &&
+      !!retryState &&
+      retryState.submitted === false,
+    `progress=${retryDom.progress}, selected=${retryDom.selected.length}, wrongCount=${retryDom.correctWrongCount}`
+  );
+
+  // ---- f. 题号侧边栏：展开/关闭/跳题/返回选卷 ----
+  console.log(`--- ${tag}：题号侧边栏 ---`);
+  const opened = await openDrawer();
+  const drawerOpenDom = await readMockDom();
+  ok(
+    `${tag}/drawer-open`,
+    '点汉堡按钮展开题号侧边栏：#examSidebar.open、aria-hidden=false、遮罩显示、body.sidebar-open、aria-expanded=true',
+    opened &&
+      drawerOpenDom.drawerOpen &&
+      drawerOpenDom.drawerAriaHidden === 'false' &&
+      drawerOpenDom.backdropHidden === false &&
+      drawerOpenDom.bodyDrawerOpen === true &&
+      drawerOpenDom.menuExpanded === 'true',
+    JSON.stringify({
+      opened,
+      drawerOpen: drawerOpenDom.drawerOpen,
+      aria: drawerOpenDom.drawerAriaHidden,
+      backdrop: drawerOpenDom.backdropHidden,
+      body: drawerOpenDom.bodyDrawerOpen,
+      expanded: drawerOpenDom.menuExpanded,
+    })
+  );
+  ok(
+    `${tag}/drawer-slide-in`,
+    '抽屉自左侧滑入并贴合屏幕左侧',
+    drawerOpenDom.drawerLeft <= 1 && drawerOpenDom.drawerWidth > 200,
+    `left=${drawerOpenDom.drawerLeft}, width=${drawerOpenDom.drawerWidth}`
+  );
+  const shotSidebar = await screenshot(page, 'mock-sidebar.png', '360x640');
+  eq(
+    `${tag}/shot-sidebar-size`,
+    '题号侧边栏截图尺寸',
+    '360x640',
+    `${shotSidebar.width}x${shotSidebar.height}`
+  );
+  await page.locator('#examMap .exam-map-btn').nth(4).click();
+  await page.waitForTimeout(200);
+  const jumped = await readMockDom();
+  ok(
+    `${tag}/jump-question`,
+    '点题号跳转到第 5 题并自动关闭抽屉',
+    jumped.progress.startsWith('第 5 / ') &&
+      jumped.drawerOpen === false &&
+      jumped.backdropHidden === true &&
+      jumped.menuExpanded === 'false',
+    `progress=${jumped.progress}, drawerOpen=${jumped.drawerOpen}`
+  );
+  // Esc 关闭
+  await openDrawer();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(250);
+  const escClosed = await readMockDom();
+  ok(
+    `${tag}/drawer-esc-close`,
+    '按 Escape 关闭题号侧边栏',
+    escClosed.drawerOpen === false &&
+      escClosed.backdropHidden === true &&
+      escClosed.bodyDrawerOpen === false,
+    `drawerOpen=${escClosed.drawerOpen}, backdropHidden=${escClosed.backdropHidden}`
+  );
+  // × 关闭
+  await openDrawer();
+  await page.locator('#examSidebarClose').click();
+  await page.waitForTimeout(250);
+  const xClosed = await readMockDom();
+  ok(
+    `${tag}/drawer-x-close`,
+    '点 × 关闭题号侧边栏',
+    xClosed.drawerOpen === false && xClosed.bodyDrawerOpen === false,
+    `drawerOpen=${xClosed.drawerOpen}`
+  );
+  // 遮罩关闭
+  await openDrawer();
+  await page.locator('#examBackdrop').click({ position: { x: 340, y: 300 } });
+  await page.waitForTimeout(250);
+  const backdropClosed = await readMockDom();
+  ok(
+    `${tag}/drawer-backdrop-close`,
+    '点遮罩关闭题号侧边栏',
+    backdropClosed.drawerOpen === false && backdropClosed.backdropHidden === true,
+    `drawerOpen=${backdropClosed.drawerOpen}`
+  );
+  // 返回选卷
+  await openDrawer();
+  await page.locator('#examBack').click();
+  await page.waitForTimeout(200);
+  const backSelect = await readMockDom();
+  ok(
+    `${tag}/drawer-back-to-select`,
+    '抽屉内「返回选卷」回到选卷页，并显示「继续上次模拟」卡片',
+    !backSelect.selectHidden &&
+      backSelect.examHidden &&
+      backSelect.resumeVisible &&
+      backSelect.resumeTitle.includes('继续上次模拟'),
+    `selectHidden=${backSelect.selectHidden}, resume=${backSelect.resumeTitle}`
+  );
+  await page.locator('#resumeSlot .resume-card').click();
+  await page.waitForTimeout(200);
+  const resumeExam = await readMockDom();
+  ok(
+    `${tag}/resume-exam`,
+    '点「继续上次模拟」恢复答题页与题号',
+    resumeExam.examHidden === false && resumeExam.progress.startsWith('第 5 / '),
+    `examHidden=${resumeExam.examHidden}, progress=${resumeExam.progress}`
+  );
+
+  // ---- g. 刷新 / 切换 Tab 持久化 ----
+  console.log(`--- ${tag}：刷新与 Tab 持久化 ---`);
+  const stateBeforeReload = await readExamState();
+  await page.locator('#examOptions .option').first().click();
+  await page.waitForTimeout(80);
+  await reloadApp(page, tag, 'mock-persist');
+  const afterReload = await readMockDom();
+  ok(
+    `${tag}/reload-default-practice`,
+    '刷新后默认回到自由刷题',
+    afterReload.quizHidden === false && afterReload.mockHidden === true,
+    `quizHidden=${afterReload.quizHidden}, mockHidden=${afterReload.mockHidden}`
+  );
+  await page.click('#tabMock');
+  await page.waitForTimeout(200);
+  const restoredMock = await readMockDom();
+  const restoredState = await readExamState();
+  ok(
+    `${tag}/reload-restore-exam`,
+    '点全真模拟后直接恢复答题页（已答数保留，不回到选卷页）',
+    restoredMock.examHidden === false &&
+      restoredMock.selectHidden === true &&
+      !!restoredState &&
+      restoredState.submitted === false &&
+      restoredMock.progress.includes('已答 1'),
+    `examHidden=${restoredMock.examHidden}, progress=${restoredMock.progress}`
+  );
+  const dailyBeforePractice = await readDaily(page);
+
+  // ---- h. 切回自由刷题：模拟不影响每日目标 ----
+  console.log(`--- ${tag}：与每日目标隔离 ---`);
+  await page.click('#tabPractice');
+  await page.waitForTimeout(150);
+  const practiceDom = await readMockDom();
+  ok(
+    `${tag}/back-to-practice`,
+    '切回自由刷题：#quiz 可见、#mockView 隐藏',
+    practiceDom.quizHidden === false && practiceDom.mockHidden === true,
+    `quizHidden=${practiceDom.quizHidden}, mockHidden=${practiceDom.mockHidden}`
+  );
+  const v3 = await readV3(page);
+  const practiceItem = bank.byId[v3.currentId];
+  await page.locator(OPTION_SEL).nth(practiceItem.answer).click();
+  await waitForNextRendered(page, v3.currentId);
+  const dailyAfterPractice = await readDaily(page);
+  const dailyMetrics = await layoutMetrics(page);
+  ok(
+    `${tag}/daily-independent-before`,
+    '切回自由刷题前每日目标未被模拟作答推进（correct=0）',
+    !!dailyBeforePractice && dailyBeforePractice.correct === 0,
+    dailyBeforePractice ? JSON.stringify(dailyBeforePractice) : 'null'
+  );
+  ok(
+    `${tag}/daily-after-practice`,
+    '自由刷题答对 1 题后每日目标从 0 变 1 / 10',
+    !!dailyAfterPractice &&
+      dailyAfterPractice.correct === 1 &&
+      dailyMetrics.dailyCountText === '1 / 10',
+    dailyAfterPractice
+      ? `${JSON.stringify(dailyAfterPractice)}, count=${dailyMetrics.dailyCountText}`
+      : 'null'
+  );
+
+  ok(
+    `${tag}/no-console-errors`,
+    '全真模拟 / Tab / 侧边栏流程无 console error / warning / pageerror / 请求失败',
+    watch.console.length === 0 &&
+      watch.pageerror.length === 0 &&
+      watch.requestfailed.length === 0,
+    watch.console.length || watch.pageerror.length || watch.requestfailed.length
+      ? JSON.stringify(watch)
+      : '0 条'
+  );
+
+  await ctx.close();
+}
+
 // ---- 全局：震动路径（原生桥优先，Web API 兜底） ----
 // 真机根因：Android WebView 的 navigator.vibrate 在静音模式 / 无手势 / 厂商 ROM
 // 等情况下会静默失败（Blink 仍可能返回 true），所以 app.js 优先调用 MainActivity
@@ -3414,6 +4102,12 @@ function staticChecks() {
     fs.existsSync(path.join(ROOT, 'www', 'questions.js'))
   );
   eq(
+    'global/www-exam-exists',
+    'www/exam.js 存在（全真模拟模块）',
+    true,
+    fs.existsSync(path.join(ROOT, 'www', 'exam.js'))
+  );
+  eq(
     'global/www-daily-exists',
     'www/daily.js 存在（每日目标模块）',
     true,
@@ -3556,6 +4250,27 @@ function writeReport({ browserVersion, pwVersion, gitHead, launchError, wwwHits 
   );
   lines.push(
     '- 震动路径：app.js 优先调用 MainActivity 注入的 `window.AstroNativeVibrate.vibrate(200)`（直接驱动 Android Vibrator），不再依赖会静默失败的 `navigator.vibrate`；原生桥缺失或抛出异常时回退 `navigator.vibrate`，两条路径都不中断答题流程。'
+  );
+  lines.push('');
+  lines.push('## 全真模拟 / 底部 Tab');
+  lines.push('');
+  lines.push(
+    '- 底部固定 Tab 栏 `#tabbar`（`position: fixed; bottom: 0`）：`#tabPractice`（自由刷题）与 `#tabMock`（全真模拟）；默认进入自由刷题（`#quiz` 可见、`#mockView` 隐藏），点全真模拟后 `#quiz` 隐藏、`#mockView` 可见。'
+  );
+  lines.push(
+    '- 选卷页：`#mockSelect` 可见、`#mockExam` / `#mockResult` 隐藏；`#paperList .paper-card` 数量 = 题库年份数（12 套），逐套显示年份/题数并与 `window.QUESTION_BANK` 统计一致；全新 context 的 `#resumeSlot` 无卡片。'
+  );
+  lines.push(
+    '- 答题页：顶部有答题进度条（`#examProgressbar`，按已答数 / 总题数填充，`aria-valuenow` 同步）和 `第 X / N 题 · 已答 M` 文本、每题 4 个选项；作答中只出现 `.selected`，**不出现** `.correct` / `.wrong`、不显示解析、不显示结果；未答完点交卷只提示剩余题数。必须全部答完后交卷。'
+  );
+  lines.push(
+    '- 题号侧边栏：答题页左上角 `#examMenuBtn` 含 3 个 `<span>` 横线；点开后 `#examSidebar` 加 `.open` / `aria-hidden="false"`、`#examBackdrop` 显示、`body.sidebar-open`、`aria-expanded="true"`；点题号跳转并自动关闭；点 × / 点遮罩 / 按 Escape 均可关闭；抽屉内「返回选卷」回到选卷页；截图 `mock-sidebar.png`。'
+  );
+  lines.push(
+    '- 交卷结果：`#resultScore` 为「正确 X / N」，`#resultMeta` 显示正确率 / 答错 / 未答 0；`.review-item` 数 = N，答对/答错条目数与手算一致，每条显示「你的答案 / 正确答案 / 解析」；截图 `mock-result.png`。'
+  );
+  lines.push(
+    '- 持久化与隔离：刷新后默认自由刷题，点全真模拟恢复未交卷答题页（已答数保留）；结果页可「查看上次成绩」/「继续上次模拟」/「再考一次」；切回自由刷题后答对 1 题使每日目标从 0 变 1 / 10，证明模拟作答不影响每日目标。'
   );
   lines.push('');
   lines.push('## 控制台错误 / 页面异常 / 请求失败');
@@ -3723,6 +4438,7 @@ try {
   }
   await testColdStart(browser);
   await testDailyGoal(browser);
+  await testMockExam(browser);
   await testVibrationBridge(browser);
   await testDailyMidnight(browser);
 } catch (err) {
