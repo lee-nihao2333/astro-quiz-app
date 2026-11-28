@@ -35,6 +35,14 @@
   const $tabbar = document.getElementById("tabbar");
   const $tabPractice = document.getElementById("tabPractice");
   const $tabMock = document.getElementById("tabMock");
+  const $tabStats = document.getElementById("tabStats");
+  const $statsView = document.getElementById("statsView");
+  const $statsRate = document.getElementById("statsRate");
+  const $statsOverall = document.getElementById("statsOverall");
+  const $statsOverallFill = document.getElementById("statsOverallFill");
+  const $statsSources = document.getElementById("statsSources");
+  const $statsList = document.getElementById("statsList");
+  const $statsNote = document.getElementById("statsNote");
   const $mockView = document.getElementById("mockView");
   const $mockSelect = document.getElementById("mockSelect");
   const $mockExam = document.getElementById("mockExam");
@@ -67,6 +75,7 @@
   let S = null; // window.AstroSelector（selector.js 加载后才有）
   let D = null; // window.AstroDaily（每日目标模块）
   let E = null; // window.AstroExam（全真模拟模块）
+  let ST = null; // window.AstroStats（学习统计模块）
   let bank = null;
   let byId = null;
   let state = null;
@@ -74,6 +83,7 @@
   let exam = null;
   let papers = [];
   let mockScreen = "select"; // select | exam | result
+  let mockStats = null;
   let examSidebarOpen = false;
   let examHintText = "";
   let mockBound = false;
@@ -100,6 +110,7 @@
     if ($celebrate) $celebrate.hidden = true;
     if ($tabbar) $tabbar.hidden = true;
     if ($mockView) $mockView.hidden = true;
+    if ($statsView) $statsView.hidden = true;
   }
 
   // ---------------- 启动校验（CONTRACT 8.1） ----------------
@@ -464,17 +475,131 @@
     $examHint.hidden = examHintText === "";
   }
 
+  function isStatsApiValid(api) {
+    return (
+      !!api &&
+      typeof api === "object" &&
+      typeof api.MOCK_STORAGE_KEY === "string" &&
+      api.MOCK_STORAGE_KEY !== "" &&
+      typeof api.emptyStats === "function" &&
+      typeof api.addExamResult === "function" &&
+      typeof api.practiceStats === "function" &&
+      typeof api.mergeStats === "function" &&
+      typeof api.normalizeMockStats === "function" &&
+      typeof api.statsRows === "function" &&
+      typeof api.formatPercent === "function"
+    );
+  }
+
+  function saveMockStats() {
+    try {
+      if (mockStats) {
+        window.localStorage.setItem(
+          ST.MOCK_STORAGE_KEY,
+          JSON.stringify(mockStats)
+        );
+      } else {
+        window.localStorage.removeItem(ST.MOCK_STORAGE_KEY);
+      }
+    } catch (err) {
+      /* 存储不可用时忽略，本次运行仍可统计 */
+    }
+  }
+
+  function renderStats() {
+    if (!ST || !S || !bank || !state) return;
+    const practice = ST.practiceStats(state, bank);
+    const mock = mockStats || ST.emptyStats();
+    const overall = ST.mergeStats(practice, mock);
+    $statsRate.textContent = ST.formatPercent(overall.rate);
+    $statsOverall.textContent =
+      overall.total > 0
+        ? "答对 " + overall.correct + " / " + overall.total + " 题"
+        : "还没有作答记录";
+    $statsOverallFill.style.width = overall.rate * 100 + "%";
+
+    $statsSources.textContent = "";
+    [
+      {
+        label: "自由刷题",
+        stats: practice,
+        sub: "答对 " + practice.correct + " / " + practice.total + " 题",
+      },
+      {
+        label: "全真模拟",
+        stats: mock,
+        sub:
+          mock.exams +
+          " 套已交卷 · 答对 " +
+          mock.correct +
+          " / " +
+          mock.total,
+      },
+    ].forEach(function (item) {
+      const card = document.createElement("div");
+      card.className = "stats-source";
+      const label = document.createElement("div");
+      label.className = "stats-source-label";
+      label.textContent = item.label;
+      const value = document.createElement("div");
+      value.className = "stats-source-value";
+      value.textContent =
+        item.stats.total > 0 ? ST.formatPercent(item.stats.rate) : "—";
+      const sub = document.createElement("div");
+      sub.className = "stats-source-sub";
+      sub.textContent = item.stats.total > 0 ? item.sub : "暂无作答";
+      card.append(label, value, sub);
+      $statsSources.appendChild(card);
+    });
+
+    $statsList.textContent = "";
+    ST.statsRows(overall, S.TYPE_ORDER).forEach(function (row) {
+      const wrap = document.createElement("div");
+      wrap.className = "stats-row";
+      const head = document.createElement("div");
+      head.className = "stats-row-head";
+      const type = document.createElement("span");
+      type.className = "stats-type";
+      type.textContent = row.type;
+      const value = document.createElement("span");
+      value.className = "stats-value";
+      value.textContent =
+        row.total > 0
+          ? ST.formatPercent(row.rate) +
+            " · " +
+            row.correct +
+            "/" +
+            row.total
+          : "暂无作答";
+      head.append(type, value);
+      const bar = document.createElement("div");
+      bar.className = "stats-bar";
+      const fill = document.createElement("div");
+      fill.className = "stats-bar-fill";
+      fill.style.width = row.rate * 100 + "%";
+      bar.appendChild(fill);
+      wrap.append(head, bar);
+      $statsList.appendChild(wrap);
+    });
+
+    $statsNote.hidden = overall.total > 0;
+  }
+
   function setActiveTab(tab, options) {
-    if (tab !== "practice" && tab !== "mock") return;
+    if (tab !== "practice" && tab !== "mock" && tab !== "stats") return;
     if (examSidebarOpen) closeExamSidebar();
     activeTab = tab;
     $quiz.hidden = tab !== "practice";
     $mockView.hidden = tab !== "mock";
+    $statsView.hidden = tab !== "stats";
     $tabPractice.classList.toggle("is-active", tab === "practice");
     $tabMock.classList.toggle("is-active", tab === "mock");
+    $tabStats.classList.toggle("is-active", tab === "stats");
     $tabPractice.setAttribute("aria-selected", String(tab === "practice"));
     $tabMock.setAttribute("aria-selected", String(tab === "mock"));
+    $tabStats.setAttribute("aria-selected", String(tab === "stats"));
     if (tab === "mock") renderMock();
+    else if (tab === "stats") renderStats();
     if (!options || options.scroll !== false) window.scrollTo(0, 0);
   }
 
@@ -486,6 +611,9 @@
     });
     $tabMock.addEventListener("click", function () {
       setActiveTab("mock");
+    });
+    $tabStats.addEventListener("click", function () {
+      setActiveTab("stats");
     });
     $examMenuBtn.addEventListener("click", function () {
       if (examSidebarOpen) closeExamSidebar();
@@ -765,6 +893,11 @@
     const result = E.submit(exam, Date.now());
     if (!result.submittedNow) return;
     setExam(result.state);
+    const nextStats = ST.addExamResult(mockStats, result.state, bank);
+    if (nextStats !== mockStats) {
+      mockStats = nextStats;
+      saveMockStats();
+    }
     mockScreen = "result";
     examHintText = "";
     renderMock();
@@ -1000,6 +1133,13 @@
     }
     E = examApi;
 
+    const statsApi = window.AstroStats;
+    if (!statsApi || !isStatsApiValid(statsApi)) {
+      showLoadFailure("stats.js 加载失败或 window.AstroStats 接口不完整");
+      return;
+    }
+    ST = statsApi;
+
     bank = window.QUESTION_BANK;
     const bankProblem = validateBank(bank);
     if (bankProblem) {
@@ -1050,6 +1190,11 @@
 
     loadExam();
     papers = E.buildPapers(bank);
+    mockStats = ST.normalizeMockStats(
+      readStored(ST.MOCK_STORAGE_KEY),
+      S.TYPE_ORDER
+    );
+    saveMockStats();
     bindMockEvents();
     setActiveTab("practice", { scroll: false });
   }

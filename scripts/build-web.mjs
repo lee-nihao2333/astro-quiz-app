@@ -3,7 +3,7 @@
  * 构建脚本：把 src/ 与 data/ 组装成可离线运行的 www/
  *
  * 1. 从 src/selector.js 取得 TYPE_ORDER（单一来源，不复制常量）；
- * 2. 校验 src/daily.js（每日目标模块）与 src/exam.js（全真模拟模块）存在且导出关键 API；
+ * 2. 校验 src/daily.js（每日目标）、src/exam.js（全真模拟）、src/stats.js（学习统计）模块存在且导出关键 API；
  * 3. 读取 data/index.json 及其中列出的全部题库文件；
  * 4. 校验每道题（题干、4 个选项、答案下标、题目唯一 ID、type 属于 TYPE_ORDER）；
  * 5. 清空并重新生成 www/，复制 src/，并生成 www/questions.js
@@ -33,6 +33,7 @@ const WWW_DIR = join(ROOT, "www");
 const SELECTOR_PATH = join(SRC_DIR, "selector.js");
 const DAILY_PATH = join(SRC_DIR, "daily.js");
 const EXAM_PATH = join(SRC_DIR, "exam.js");
+const STATS_PATH = join(SRC_DIR, "stats.js");
 
 function fail(message) {
   console.error(`\n[build] ✗ ${message}\n`);
@@ -185,6 +186,53 @@ function loadExamModule() {
   return exam;
 }
 
+/**
+ * 校验 src/stats.js（学习统计模块）：必须存在，且导出 app.js 依赖的 API。
+ * 具体逻辑由 qa/stats.test.mjs 覆盖。
+ */
+function loadStatsModule() {
+  if (!existsSync(STATS_PATH)) {
+    fail(
+      "找不到 src/stats.js（学习统计模块）：应导出 window.AstroStats / module.exports"
+    );
+  }
+  let stats;
+  try {
+    const require = createRequire(import.meta.url);
+    stats = require(STATS_PATH);
+  } catch (err) {
+    fail(`无法加载 src/stats.js：${err.message}`);
+  }
+  const problems = [];
+  if (!stats || typeof stats !== "object") {
+    problems.push("模块导出不是对象");
+  } else {
+    if (
+      typeof stats.MOCK_STORAGE_KEY !== "string" ||
+      stats.MOCK_STORAGE_KEY === ""
+    ) {
+      problems.push("MOCK_STORAGE_KEY 必须是非空字符串");
+    }
+    for (const name of [
+      "emptyStats",
+      "addExamResult",
+      "practiceStats",
+      "mergeStats",
+      "normalizeMockStats",
+      "statsRows",
+      "formatPercent",
+    ]) {
+      if (typeof stats[name] !== "function") {
+        problems.push(`${name} 必须是函数`);
+      }
+    }
+  }
+  if (problems.length > 0) {
+    fail(`src/stats.js 接口不完整：${problems.join("；")}`);
+  }
+  return stats;
+}
+
 /** 统一描述某道题在源文件中的位置，便于报错定位 */
 function locate(file, index, item) {
   const no =
@@ -277,6 +325,8 @@ function main() {
   const daily = loadDailyModule();
   // ---- 全真模拟模块接口校验 ----
   const examModule = loadExamModule();
+  // ---- 学习统计模块接口校验 ----
+  const statsModule = loadStatsModule();
 
   // ---- 读取索引 ----
   const indexPath = join(DATA_DIR, "index.json");
@@ -345,6 +395,7 @@ function main() {
   );
   const papers = examModule.buildPapers(bank);
   console.log(`[build] 全真模拟：${papers.length} 套真题（按年份选择）`);
+  console.log(`[build] 学习统计：${statsModule.statsRows(statsModule.emptyStats(), typeOrder).length} 个类型`);
 
   console.log(`[build] ✓ 已生成 www/（${bank.length} 题，含解析，离线可用）`);
 }

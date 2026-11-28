@@ -2,8 +2,8 @@
 
 一个纯前端（HTML / CSS / JavaScript）的天文知识竞赛刷题应用，使用 Capacitor 8 打包成离线 Android APK。
 
-- 题库：2009–2020 年共 12 个文件、485 道题
-- 底部 Tab 栏：**自由刷题**（自适应刷题 + 每日目标）与**全真模拟**（按年份选择整套真题）两种模式，可随时切换
+- 题库：2009–2020 年共 12 个文件、406 道题
+- 底部 Tab 栏：**自由刷题**（自适应刷题 + 每日目标）、**全真模拟**（按年份选择整套真题）与**统计**（总正确率 / 分类型正确率）三种模式，可随时切换
 - 自由刷题：自适应出题 + 每日目标。题目上方显示「今日目标」进度条（答对 0 / 10），达标后自动进入**自由刷题**（隐藏进度条，可继续无限刷题）
 - 每日目标：每天需答对 **10** 道题，答错不推进；完成时手机震动一下并播放彩带 + 发光特效；第二天自动从 0 / 10 重新开始
 - 全真模拟：选择 2009–2020 年任意一套真题，按题号顺序作答；**作答期间不显示答案与解析，全部答完后交卷才显示成绩、正确答案与解析**
@@ -18,7 +18,7 @@
 .
 ├── data/                     # 题库源数据（只读）
 │   ├── index.json            # 题库文件列表（按年份）
-│   ├── 2009.json … 2020.json # 每份题库（485 题）
+│   ├── 2009.json … 2020.json # 每份题库（406 题）
 │   ├── *.pdf                 # 原始试卷，仅作资料，不参与打包
 │   └── conversion-report.md  # 题库转换报告，不参与打包
 ├── src/                      # 网页源码（唯一前端源码目录）
@@ -27,6 +27,7 @@
 │   ├── app.js                # 界面、作答流程、每日目标 / 全真模拟界面、v3 状态与旧版迁移
 │   ├── daily.js              # 每日目标纯函数模块（零依赖 UMD，浏览器/Node 双用）
 │   ├── exam.js               # 全真模拟纯函数模块（零依赖 UMD，浏览器/Node 双用）
+│   ├── stats.js              # 学习统计纯函数模块（零依赖 UMD，浏览器/Node 双用）
 │   └── selector.js           # 自适应出题选择器（零依赖 UMD，浏览器/Node 双用）
 ├── scripts/
 │   ├── build-web.mjs         # 构建脚本：校验 data/ 并生成 www/
@@ -40,6 +41,7 @@
 │   ├── selector.test.mjs     # 选择器单元测试（node:test）
 │   ├── daily.test.mjs        # 每日目标模块单元测试（node:test）
 │   ├── exam.test.mjs         # 全真模拟模块单元测试（node:test）
+│   ├── stats.test.mjs        # 学习统计模块单元测试（node:test）
 │   ├── simulation.md         # 四场景模拟报告（scripts/simulate.mjs 生成）
 │   ├── verify.mjs            # Playwright Web 验收脚本
 │   ├── report.md             # Web 验收报告
@@ -152,6 +154,7 @@ adb install -r dist/astro-quiz-debug.apk
 | 出题算法 | `src/selector.js`（零依赖 UMD，浏览器 `window.AstroSelector` / Node `require`） |
 | 每日目标 | `src/daily.js`（零依赖 UMD，浏览器 `window.AstroDaily` / Node `require`） |
 | 全真模拟 | `src/exam.js`（零依赖 UMD，浏览器 `window.AstroExam` / Node `require`） |
+| 学习统计 | `src/stats.js`（零依赖 UMD，浏览器 `window.AstroStats` / Node `require`） |
 
 除 Capacitor 核心包和 Android 平台外，**没有引入任何 Capacitor 插件**。
 
@@ -164,7 +167,7 @@ adb install -r dist/astro-quiz-debug.apk
 - 每个做过的题有熟练度盒子 `box 0–5`；答错进 box 0，新题答对进 box 2，旧题答对升一级，`box 5` 视为「已掌握」。
 - 到期条件：`box 0` 在 `step >= lastStep + 5` 时到期；`box 1–4` 在 `now >= due` 时到期；`box 5` **不参与到期复习**。注意：box 5 只免于「到期复习」，若选中类型内没有新题，第 4 节的类型内排序（`box` 升序，box 5 排最后）仍可能抽到 box 5 的题。
 - 只有最近 20 条 `log` 中「复习题」占比 **< 40%** 时，才优先出到期题；多个到期题按 box 0 优先、`lastStep` / `due` 升序、id 字典序选择。
-- 这个 **`reviewRatio < 0.4` 是最近 20 条 `log` 窗口的局部 gate**（只决定「本轮允不允许出到期复习题」），**不是全局复习题占比上限**。`qa/simulation.md` 里的「已见题占比」（作答前该 id 的 `seen > 0` 的比例）是另一个口径：1000 题跑 485 题题库时它天然 ≥ 51.5%，不代表复习调度超限。二者不可直接比较。
+- 这个 **`reviewRatio < 0.4` 是最近 20 条 `log` 窗口的局部 gate**（只决定「本轮允不允许出到期复习题」），**不是全局复习题占比上限**。`qa/simulation.md` 里的「已见题占比」（作答前该 id 的 `seen > 0` 的比例）是另一个口径：1000 题跑 406 题题库时它天然 ≥ 59.4%，不代表复习调度超限。二者不可直接比较。
 - 同一类型连续限制同样作用于到期复习：若最近 3 条记录都是同一类型，本轮不复习该类型（宁可暂缓）。
 
 **2. 冷启动**
@@ -176,7 +179,7 @@ adb install -r dist/astro-quiz-debug.apk
 
 - 类型掌握度 `m`（0–1，初始 0.5）：
   `m = (2 + Σ w·ok) / (4 + Σ w)`，其中 `w = 0.95^laterSameType`（同类型越早的记录权重越低）；AI 答案再乘 0.5。
-- 类型自然占比 `share = 该类型题数 / 485`。
+- 类型自然占比 `share = 该类型题数 / 406`。
 - 类型优先级：
   `priority = (1-m) × sqrt(share) + 0.3 × sqrt(ln(step+1) / (该类型作答数+1))`
   即「没掌握的类型优先」+「探索得分」。
@@ -290,6 +293,15 @@ adb install -r dist/astro-quiz-debug.apk
 - 模拟作答**不计入每日目标**；每日目标只统计自由刷题中答对的题。
 - 全真模拟不设倒计时；目前按「全部答完后才能交卷」实现。
 
+### 学习统计
+
+- 底部第三个 Tab「统计」汇总学习数据：
+  - **总正确率**：答对题数 / 总作答次数；
+  - **来源**：自由刷题累计、全真模拟已交卷试卷（分开显示，合并计算）；
+  - **分类型正确率**：按题库 8 个类别分别显示正确率、答对 / 总作答数，并带进度条。
+- 自由刷题数据来自 `astroQuizState.v3` 的每道题 `seen/wrong` 累计（不受最近 500 条 `log` 限制）；全真模拟每次交卷后把整卷答案累加进 `localStorage["astroQuizMockStats.v1"]`。
+- 统计随新的作答/交卷自动更新；某类型没有作答时显示「暂无作答」。数据精简后「时事与新闻」类别已无题目，因此该行也显示暂无作答。
+
 ### 手机适配要点
 
 - 触屏设备不启用 hover 效果（`@media (hover: hover)` 包裹），避免点完后同位置按钮一直高亮
@@ -333,28 +345,32 @@ node qa/daily.test.mjs
 # 3. 全真模拟模块单元测试（node:test，覆盖选卷、答题、交卷、成绩、复盘、不可变性）
 node qa/exam.test.mjs
 
-# 4. 四场景模拟（固定种子 20260101，可重复；生成 qa/simulation.md）
+# 4. 学习统计模块单元测试（node:test，覆盖自由刷题汇总、模拟累计、分类型、合并、不可变性）
+node qa/stats.test.mjs
+
+# 5. 四场景模拟（固定种子 20260101，可重复；生成 qa/simulation.md）
 node scripts/simulate.mjs
 # 也可指定种子：node scripts/simulate.mjs 12345
 
-# 5. Web 端浏览器验收（先构建，再用 file:// 打开 www/index.html）
+# 6. Web 端浏览器验收（先构建，再用 file:// 打开 www/index.html）
 npm run build
 node qa/verify.mjs
 ```
 
 - `qa/verify.mjs` 使用本机 Chromium + `playwright-core`，在 **360×640 / 412×915** 两个视口下验证：
   - 等待 app 动态加载 `selector.js` 就绪（`#question` 非空 + v3 出现，最长 5 秒）；
-  - 485 题、每日目标进度条（独立全新 context 为初始 0 / 10；两个视口回归注入当天已完成状态，进度条隐藏）、题目下方类别灰色小字（内容/字号/颜色/切题更新）、4 选项、长题干/长选项换行、无横向溢出、内容最多题可滚动到底；
+  - 406 题、每日目标进度条（独立全新 context 为初始 0 / 10；两个视口回归注入当天已完成状态，进度条隐藏）、题目下方类别灰色小字（内容/字号/颜色/切题更新）、4 选项、长题干/长选项换行、无横向溢出、内容最多题可滚动到底；
   - 对错反馈（答对绿色自动切题；答错红色 + `explain` 解析 + 轻触继续）、防连点、键盘 A–D / 1–4；
   - 作答后 v3 的 `step / currentId / q[oldId] / log` 正确，且反馈期间已保存下一题；
   - 刷新续做、v2 → v3、v1 → v3 迁移（v1/v2 原 key 保留）、最近 10 题排除；
   - 冷启动类型序列（空状态连续 16 题全部答对时 = `TYPE_ORDER` 每类 2 题）与 v3 零容忍回退（v3 含题库外 id → 整份状态丢弃并按 v2/v1/空状态回退）；
   - **每日目标 / 自由刷题**：初始 0 / 10、先答错不推进 / 前 9 道只推进进度、第 10 道完成、刷新保持、跨天重置（刷新 + 前台跨午夜 + 特效播放期间跨午夜）；答对第 10 题触发一次震动（有原生桥时记录 `AstroNativeVibrate.vibrate(200)`、无桥时记录 `navigator.vibrate(200)`）、全屏特效与彩带、特效结束后隐藏进度条进入自由刷题、自由刷题继续作答不再震动/弹特效、刷新后保持自由刷题；
   - **全真模拟 / 底部 Tab**：默认自由刷题、Tab 切换、12 套选卷、答题页进度条（已答数 / 总题数）、☰ 题号侧边栏展开/关闭（按钮/×/遮罩/Esc）、点题号跳转、作答中不显示答案/解析、未答完交卷被拦截、答完全部后交卷显示成绩/正确答案/解析、刷新与切换 Tab 恢复、再考一次、模拟不推进每日目标；
+  - **学习统计 / 底部 Tab**：空数据、自由刷题汇总、全真模拟累计、总正确率、分类型正确率、来源卡片与新增作答后的自动更新；
   - console / pageerror / 请求失败为 0、`www/` 无外部 URL。
   - 浏览器验收**不做纯随机断言**；掌握度、softmax、Leitner 到期等细节由单元测试与模拟覆盖。
 - `qa/report.md`：最新一次验收的断言明细、截图清单与限制说明。
-- `qa/*.png`：两个视口各 9 张截图（initial 为回归上下文中已注入当天完成状态后的自由刷题界面 / feedback / feedback-wrong（含解析）/ feedback-correct / after-answer / resume / long-question / long-stem / double-click），每日目标流程 2 张（`daily-goal-celebration.png`、`daily-goal-free-mode.png`），全真模拟流程 4 张（`mock-select.png` 选卷页、`mock-exam.png` 答题页、`mock-sidebar.png` 题号侧边栏、`mock-result.png` 结果页）。
+- `qa/*.png`：两个视口各 9 张截图（initial 为回归上下文中已注入当天完成状态后的自由刷题界面 / feedback / feedback-wrong（含解析）/ feedback-correct / after-answer / resume / long-question / long-stem / double-click），每日目标流程 2 张（`daily-goal-celebration.png`、`daily-goal-free-mode.png`），全真模拟流程 4 张（`mock-select.png` 选卷页、`mock-exam.png` 答题页、`mock-sidebar.png` 题号侧边栏、`mock-result.png` 结果页），学习统计页 1 张（`stats-overview.png`）。
 - `qa/simulation.md`：四场景模拟报告（偏科 / 全能 / 新手 / 进步），含类型占比、正确率、复习占比、覆盖率与断言结果。
 
 运行浏览器验收需要本机已有 `playwright-core` 与 Chromium（它们只是开发验收依赖，不是应用运行依赖）。脚本会按常见路径回退，也可用环境变量指定：
@@ -381,6 +397,7 @@ node qa/verify.mjs
 - 每日目标完成后当天一直是自由刷题状态，第二天才重新出现进度条；没有「跳过今日目标」「手动重新挑战」等入口
 - 全真模拟目前没有倒计时 / 自动收卷；必须全部题目都作答后才能交卷，交卷后不能改答案
 - 全真模拟按年份整套作答，不参与自适应选题与每日目标统计；同一套卷的进度/成绩只保存在本机
+- 学习统计只统计自由刷题的累计作答与全真模拟「已交卷」的试卷；未交卷的模拟、手动清空 localStorage 后都不会保留统计
 - 每日进度与做题进度都依赖 `localStorage`；隐私模式 / 存储被禁用 / 配额已满时写入会被静默忽略，本次运行仍可推进，但刷新后可能回退到上次成功保存的状态
 - 超长题目在 360×640 小屏上需要上下滚动才能看全选项（文字会正常换行，不会横向溢出）
 - 自适应出题是「按算法调度」而不是把所有题过一遍；同一道题会在到期后再次出现，最近 10 题内不会重复

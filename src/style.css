@@ -1135,3 +1135,139 @@ body.sidebar-open {
   width: 100%;
   margin-top: 18px;
 }
+
+/* ---------------- 学习统计 ---------------- */
+
+.stats-view {
+  width: 100%;
+  max-width: 640px;
+  margin: auto;
+}
+
+.stats-overall {
+  padding: 18px;
+  background: linear-gradient(
+    135deg,
+    rgba(124, 156, 255, 0.16),
+    rgba(100, 227, 192, 0.08)
+  );
+  border: 1px solid rgba(124, 156, 255, 0.25);
+  border-radius: 16px;
+}
+
+.stats-overall-rate {
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1;
+  color: #64e3c0;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-overall-label {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stats-bar {
+  height: 8px;
+  margin-top: 14px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+
+.stats-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #7c9cff, #64e3c0);
+  border-radius: 999px;
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stats-sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.stats-source {
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+
+.stats-source-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.stats-source-value {
+  margin-top: 5px;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-source-sub {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.stats-section-title {
+  margin: 22px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stats-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stats-row {
+  min-width: 0;
+}
+
+.stats-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.stats-type {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.stats-value {
+  flex-shrink: 0;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-row .stats-bar {
+  height: 6px;
+  margin-top: 7px;
+}
+
+.stats-note {
+  margin-top: 18px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.stats-note[hidden] {
+  display: none;
+}

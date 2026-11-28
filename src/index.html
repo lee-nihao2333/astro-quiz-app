@@ -86,6 +86,20 @@
     </aside>
   </section>
 
+  <section class="stats-view" id="statsView" hidden>
+    <h2 class="mock-title">学习统计</h2>
+    <p class="mock-subtitle">统计自由刷题的全部作答，以及全真模拟已交卷的试卷；新的作答会自动计入。</p>
+    <div class="stats-overall">
+      <div class="stats-overall-rate" id="statsRate">0%</div>
+      <div class="stats-overall-label" id="statsOverall">答对 0 / 0 题</div>
+      <div class="stats-bar"><div class="stats-bar-fill" id="statsOverallFill"></div></div>
+    </div>
+    <div class="stats-sources" id="statsSources"></div>
+    <h3 class="stats-section-title">分类型正确率</h3>
+    <div class="stats-list" id="statsList"></div>
+    <p class="stats-note" id="statsNote">还没有作答记录，去自由刷题或做一套模拟吧。</p>
+  </section>
+
   <nav class="tabbar" id="tabbar" aria-label="模式切换">
     <button type="button" class="tab is-active" id="tabPractice" data-tab="practice" aria-selected="true">
       <span class="tab-icon" aria-hidden="true">✦</span>
@@ -94,6 +108,10 @@
     <button type="button" class="tab" id="tabMock" data-tab="mock" aria-selected="false">
       <span class="tab-icon" aria-hidden="true">▤</span>
       <span class="tab-label">全真模拟</span>
+    </button>
+    <button type="button" class="tab" id="tabStats" data-tab="stats" aria-selected="false">
+      <span class="tab-icon" aria-hidden="true">▥</span>
+      <span class="tab-label">统计</span>
     </button>
   </nav>
 
@@ -110,6 +128,7 @@
   <script src="questions.js"></script>
   <script src="daily.js"></script>
   <script src="exam.js"></script>
+  <script src="stats.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

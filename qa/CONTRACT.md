@@ -54,7 +54,7 @@ const TYPE_ORDER = [
 ];
 ```
 
-题库题数（全库 485）：`139, 102, 98, 50, 27, 26, 23, 20`。自然占比 = 题数 / 485。
+题库题数（全库 406，数据精简后「时事与新闻」为 0）：`104, 94, 95, 45, 0, 26, 22, 20`（按 TYPE_ORDER）。自然占比 = 题数 / 406。
 
 ## 2. `CONFIG` 常量（必须原样导出，不得把参数散落硬编码）
 
@@ -385,7 +385,7 @@ showFeedback(item.answer, choice);
   - 各类型出题占比：第 1–200、201–800、801–1000 三段；
   - 总正确率随时间变化（建议每 100 题一段，10 段）；
   - “已见题占比”（作答前该 id 的 seen>0 的比例，报告中请用这个名称，避免与 §6.1 的局部 reviewRatio 混淆；可附加“到期复习步占比/局部 reviewRatio 分布”作为补充）；
-  - 覆盖率（做过的不同题数 / 485）。
+  - 覆盖率（做过的不同题数 / 406）。
   - 全局：场景正确率、最大同类型连击、连续相同题次数、无效 id 次数。
 - 断言（失败 → `process.exit(1)`）：
   1. 场景 1：星系与宇宙总出题占比 > 2 × 其自然占比；恒星与星座总出题占比 < 其自然占比；阈值必须从 bank 的 `galaxyNatural/starNatural` 计算，不能写死 8.25%/21.03%，打印时再显示数值；
@@ -470,7 +470,7 @@ isCompleted(state) -> boolean
 
 ### 14.1 规则
 
-- 底部固定两个 Tab：自由刷题（默认）与全真模拟；切换时保留各自状态，刷新后默认回自由刷题。
+- 底部固定三个 Tab：自由刷题（默认）、全真模拟与统计；切换时保留各自状态，刷新后默认回自由刷题。
 - 选卷为整页列表；进入答题后，答题页左上角「三个横线」按钮（汉堡图标）展开**题号侧边栏**，可点题号跳转；可点按钮再收、点 ×、点遮罩或按 Esc 关闭。
 - 全真模拟按题库 id 前缀 `YYYY-` 分套（2009–2020 共 12 套），每套按题号数字升序。
 - 作答期间**不显示**对错、正确答案、解析；选项只高亮当前选择；可上一题/下一题、点题号跳转。
@@ -517,8 +517,8 @@ review(state, bank) -> [{ index,id,item,choice,ok,choiceText,answerText }]
 
 ### 14.3 DOM 与交互契约
 
-- `#tabbar`：底部固定栏；`#tabPractice`（自由刷题，默认 active，`aria-selected=true`）、`#tabMock`（全真模拟）。
-- `#quiz`：自由刷题视图；`#mockView`：全真模拟视图（两者用 `hidden` 互斥）。
+- `#tabbar`：底部固定栏；`#tabPractice`（自由刷题，默认 active，`aria-selected=true`）、`#tabMock`（全真模拟）、`#tabStats`（统计）。
+- `#quiz`：自由刷题视图；`#mockView`：全真模拟视图；`#statsView`：学习统计视图（三者用 `hidden` 互斥）。
 - 选卷页：`#mockSelect`、`#resumeSlot .resume-card`（继续上次模拟 / 查看上次成绩）、`#paperList .paper-card`（12 套）。
 - 答题页顶部：`#examProgress`；`#examMenuBtn`（内部 3 个 `<span>` 横线，`aria-expanded` 表示抽屉状态，class `is-open` 时变 X）。
 - 题号抽屉：`#examSidebar`（`.open` 展开、`aria-hidden` 同步）、`#examBackdrop`、`#examSidebarClose`、`#examMap .exam-map-btn`（每题一个，点击跳题并关闭抽屉）、`#examBack`（返回选卷）；`body.sidebar-open` 锁滚动。
@@ -526,3 +526,39 @@ review(state, bank) -> [{ index,id,item,choice,ok,choiceText,answerText }]
 - 结果：`#mockResult`、`#resultTitle`、`#resultScore`、`#resultMeta`、`#resultReview .review-item`（含 `ok`/`wrong`，每条显示你的答案、正确答案与解析）、`#retryExam`、`#backToSelect`（打开选卷抽屉，不切换结果页）。
 - 键盘 A–D / 1–4 在模拟答题页可选项；自由刷题原有快捷键不变。
 - 验收：`qa/verify.mjs` 的 `testMockExam`（默认 Tab、选卷、答题页进度条从 0 到 100%、汉堡题号抽屉展开/关闭、点题号跳转、作答不泄露答案、未答完拦截、交卷结果/复盘、持久化、再考一次、与每日目标隔离），截图 `qa/mock-select.png`（选卷页）、`qa/mock-exam.png`（答题页）、`qa/mock-sidebar.png`（题号侧边栏）、`qa/mock-result.png`（结果页）。
+
+
+## 15. 学习统计契约（`src/stats.js` + app 接入）
+
+### 15.1 统计口径
+
+- 底部 Tab「统计」显示总正确率与按题库类型（`S.TYPE_ORDER`）分组的正确率。
+- 自由刷题：从 `astroQuizState.v3` 的 `q` 记录汇总 `seen`（总作答次数）与 `wrong`（答错次数），不依赖 `log` 的 500 条上限。
+- 全真模拟：只在**交卷成功**后，把该套试卷整卷答案累加进本地 `astroQuizMockStats.v1`；未交卷的不计。多次交卷会累加。
+- 总统计 = 自由刷题统计 + 全真模拟累计；来源卡片分别显示两者。
+- 每个类型显示 `正确率 · 答对数/总作答数`；无作答显示「暂无作答」；总数据为空时显示「还没有作答记录」。
+
+### 15.2 纯函数模块 `src/stats.js`（UMD）
+
+浏览器 `window.AstroStats`，Node `require`；不访问 DOM / 存储 / 系统时钟 / 随机数。
+
+```js
+MOCK_STORAGE_KEY = "astroQuizMockStats.v1"
+emptyStats() -> { total:0, correct:0, wrong:0, rate:0, exams:0, byType:{} }
+addAttempt(stats, type, ok) -> stats
+addExamResult(stats, exam, bank) -> stats   // exam.submitted !== true 时返回原对象
+practiceStats(state, bank) -> stats        // 从 v3.q 汇总
+mergeStats(a, b) -> stats
+normalizeMockStats(raw, types) -> stats    // 未知类型/坏数据过滤
+statsRows(stats, types) -> [{ type,total,correct,wrong,rate }]
+formatPercent(rate) -> "78%"
+```
+
+- 所有 API 返回新对象，不修改入参；`byType` 形如 `{ [type]: { total, correct, wrong, rate } }`。
+- 单测：`qa/stats.test.mjs`（`node:test`）。
+
+### 15.3 DOM / 验收
+
+- `#statsView`：统计视图；`#statsRate`（总正确率）、`#statsOverall`（答对 X / Y 题）、`#statsOverallFill`、`#statsSources`（自由刷题 / 全真模拟来源卡片）、`#statsList`（8 个类型行：`.stats-type`、`.stats-value`、`.stats-bar-fill`）、`#statsNote`。
+- `#tabStats` 点击进入统计；默认隐藏。
+- 验收：`qa/verify.mjs` 的 `testStats`（空数据、自由刷题汇总、模拟累计、分类型、来源、新增作答自动更新），模拟交卷后写入 `astroQuizMockStats.v1`；截图 `qa/stats-overview.png`。
