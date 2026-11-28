@@ -3,7 +3,7 @@
 // 产品形态（v3 自适应刷题 + 每日目标）：
 //   1. 题目 + 类别小字 + 4 个选项 + 每日目标进度条；每天答对 1 题后进度条变为
 //      「今日目标已完成 · 自由刷题」，不再显示进度
-//   2. app.js 动态加载 selector.js 后初始化；题库 485 题，按自适应算法出题
+//   2. app.js 动态加载 selector.js 后初始化；题库 406 题，按自适应算法出题
 //   3. 作答后先显示约 600ms 对错反馈（正确项绿、选错项红）；答对自动切题，
 //      答错展开 explain 解析并“轻触继续”
 //   4. 当前题与作答记录保存在 localStorage（astroQuizState.v3）；v1 / v2 可迁移且原 key 保留
@@ -11,7 +11,7 @@
 //
 // 覆盖：
 //   - 应用动态加载 selector 的就绪等待（#question 非空 + v3 存在，最长 5 秒）
-//   - 485 题、每日目标进度条、4 选项、初始 v3 状态
+//   - 406 题、每日目标进度条、4 选项、初始 v3 状态
 //   - 360×640 / 412×915：initial / feedback / feedback-wrong / feedback-correct /
 //     after-answer / resume / long-question / long-stem / double-click 截图
 //   - 对错反馈（绿/红、600ms）；答错解析（含 **加粗** 渲染、轻触继续）
@@ -88,7 +88,7 @@ const V1_KEY = 'astroQuizState.v1';
 const DAILY_KEY = 'astroQuizDaily.v1';
 const EXAM_KEY = 'astroQuizExam.v1';
 // 每日目标值统一从页面 window.AstroDaily.DAILY_GOAL 动态读取（当前为 1），不在验收脚本里写死。
-const TOTAL = 485;
+const TOTAL = 406;
 const DAY_MS = 86400000;
 const READY_TIMEOUT_MS = 5000;
 const VIEWPORTS = [
@@ -717,7 +717,11 @@ async function findLongCandidates(page) {
     for (const item of bank) {
       const maxOpt = Math.max(...item.options.map((o) => o.length));
       const combined = item.q.length + maxOpt;
-      if (!optionsHeavy || combined > optionsHeavy.combined) {
+      if (
+        !optionsHeavy ||
+        maxOpt > optionsHeavy.maxOptLen ||
+        (maxOpt === optionsHeavy.maxOptLen && combined > optionsHeavy.combined)
+      ) {
         optionsHeavy = {
           id: item.id,
           q: item.q,
@@ -2362,7 +2366,22 @@ async function testColdStart(browser) {
   const typeOrder = await page.evaluate(() =>
     window.AstroSelector.TYPE_ORDER.slice()
   );
-  const expectedTypes = typeOrder.flatMap((t) => [t, t]);
+  const coldConfig = await page.evaluate(() => ({
+    perType: window.AstroSelector.CONFIG.coldStartPerType,
+    total: window.AstroSelector.CONFIG.coldStartTotal,
+  }));
+  // 题库精简后「时事与新闻」已无题目：冷启动只在活跃类型之间按 TYPE_ORDER 轮转。
+  const typeCounts = {};
+  Object.values(meta.byId).forEach((item) => {
+    typeCounts[item.type] = (typeCounts[item.type] || 0) + 1;
+  });
+  const activeTypes = typeOrder.filter((t) => (typeCounts[t] || 0) > 0);
+  const expectedTypes = [];
+  for (let step = 0; step < coldConfig.total; step += 1) {
+    expectedTypes.push(
+      activeTypes[Math.floor(step / coldConfig.perType) % activeTypes.length]
+    );
+  }
   const answeredTypes = [];
   let completed = 0;
 
@@ -2385,7 +2404,7 @@ async function testColdStart(browser) {
   );
   eq(
     `${tag}/type-sequence`,
-    '冷启动类型序列 = TYPE_ORDER 每类 2 题（无到期复习时）',
+    '冷启动类型序列 = 活跃类型按 TYPE_ORDER 每类 2 题轮转（16 题，无到期复习时）',
     JSON.stringify(expectedTypes),
     JSON.stringify(answeredTypes)
   );
@@ -3742,6 +3761,301 @@ async function testMockExam(browser) {
   await ctx.close();
 }
 
+// ---- 全局：学习统计 ----
+// 独立 context：空数据 / 自由刷题汇总 / 全真模拟累计 / 分类型正确率 / Tab 切换。
+async function testStats(browser) {
+  const tag = 'stats';
+  console.log(`\n=== 全局：学习统计（${tag}，360×640） ===`);
+  const ctx = await browser.newContext({
+    viewport: { width: 360, height: 640 },
+    deviceScaleFactor: 1,
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await ctx.newPage();
+  const watch = { console: [], pageerror: [], requestfailed: [] };
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') {
+      const entry = { viewport: tag, kind: `console.${m.type()}`, text: m.text() };
+      watch.console.push(entry);
+      consoleErrors.push(entry);
+    }
+  });
+  page.on('pageerror', (e) => {
+    const entry = { viewport: tag, kind: 'pageerror', text: e.message };
+    watch.pageerror.push(entry);
+    consoleErrors.push(entry);
+  });
+  page.on('requestfailed', (r) => {
+    const entry = {
+      viewport: tag,
+      kind: 'requestfailed',
+      text: `${r.url()} ${r.failure() && r.failure().errorText}`,
+    };
+    watch.requestfailed.push(entry);
+    consoleErrors.push(entry);
+  });
+  page.on('request', (r) => {
+    const u = r.url();
+    if (!u.startsWith('file:') && !u.startsWith('data:')) {
+      warnings.push(`外部请求(非 file:)：${u}`);
+    }
+  });
+
+  async function readStatsDom() {
+    return page.evaluate(() => {
+      const el = (id) => document.getElementById(id);
+      const rows = [...document.querySelectorAll('#statsList .stats-row')].map(
+        (row) => {
+          const type = row.querySelector('.stats-type');
+          const value = row.querySelector('.stats-value');
+          const fill = row.querySelector('.stats-bar-fill');
+          return {
+            type: type ? type.textContent : '',
+            value: value ? value.textContent : '',
+            width: fill ? fill.style.width : '',
+          };
+        }
+      );
+      const sources = [...document.querySelectorAll('#statsSources .stats-source')].map(
+        (card) => ({
+          label: card.querySelector('.stats-source-label').textContent,
+          value: card.querySelector('.stats-source-value').textContent,
+          sub: card.querySelector('.stats-source-sub').textContent,
+        })
+      );
+      return {
+        quizHidden: el('quiz').hidden,
+        mockHidden: el('mockView').hidden,
+        statsHidden: el('statsView').hidden,
+        practiceActive: el('tabPractice').classList.contains('is-active'),
+        mockActive: el('tabMock').classList.contains('is-active'),
+        statsActive: el('tabStats').classList.contains('is-active'),
+        statsAria: el('tabStats').getAttribute('aria-selected'),
+        rate: el('statsRate').textContent,
+        overall: el('statsOverall').textContent,
+        overallWidth: el('statsOverallFill').style.width,
+        noteHidden: el('statsNote').hidden,
+        rows,
+        sources,
+      };
+    });
+  }
+
+  await gotoApp(page, tag, 'stats-initial');
+  const initDom = await readStatsDom();
+  const tabs = await page.evaluate(() =>
+    [...document.querySelectorAll('#tabbar .tab')].map((x) =>
+      x.textContent.trim()
+    )
+  );
+  ok(
+    `${tag}/tabbar-three-tabs`,
+    '底部 Tab 栏包含「自由刷题」「全真模拟」「统计」三个入口',
+    tabs.some((t) => t.includes('自由刷题')) &&
+      tabs.some((t) => t.includes('全真模拟')) &&
+      tabs.some((t) => t.includes('统计')),
+    JSON.stringify(tabs)
+  );
+  ok(
+    `${tag}/stats-hidden-by-default`,
+    '默认自由刷题：#statsView 隐藏、#tabStats 未激活',
+    initDom.statsHidden &&
+      !initDom.statsActive &&
+      initDom.quizHidden === false,
+    `statsHidden=${initDom.statsHidden}, statsActive=${initDom.statsActive}`
+  );
+
+  // 空数据
+  await page.click('#tabStats');
+  await page.waitForTimeout(200);
+  const emptyDom = await readStatsDom();
+  ok(
+    `${tag}/empty-stats-visible`,
+    '空数据打开统计：#statsView 可见、#quiz/#mockView 隐藏',
+    !emptyDom.statsHidden && emptyDom.quizHidden && emptyDom.mockHidden,
+    `statsHidden=${emptyDom.statsHidden}, quizHidden=${emptyDom.quizHidden}, mockHidden=${emptyDom.mockHidden}`
+  );
+  eq(`${tag}/empty-rate`, '空数据总正确率为 0%', '0%', emptyDom.rate);
+  ok(
+    `${tag}/empty-overall`,
+    '空数据显示「还没有作答记录」且提示可见',
+    emptyDom.overall.includes('还没有作答记录') && emptyDom.noteHidden === false,
+    `overall=${emptyDom.overall}, noteHidden=${emptyDom.noteHidden}`
+  );
+  eq(
+    `${tag}/empty-rows`,
+    '空数据仍显示 8 个类型行（每个类型一项）',
+    8,
+    emptyDom.rows.length
+  );
+  ok(
+    `${tag}/empty-rows-placeholder`,
+    '空数据下每一行都显示「暂无作答」',
+    emptyDom.rows.every((row) => row.value === '暂无作答'),
+    JSON.stringify(emptyDom.rows.map((row) => row.value))
+  );
+  ok(
+    `${tag}/empty-sources`,
+    '空数据下自由刷题 / 全真模拟来源均显示「— / 暂无作答」',
+    emptyDom.sources.length === 2 &&
+      emptyDom.sources.every((s) => s.value === '—' && s.sub === '暂无作答'),
+    JSON.stringify(emptyDom.sources)
+  );
+
+  // 注入确定性的自由刷题记录：typeA 3/4、typeB 1/2，总计 4/6
+  const seed = await page.evaluate(() => {
+    const bank = window.QUESTION_BANK || [];
+    const groups = {};
+    bank.forEach((item) => {
+      if (!groups[item.type]) groups[item.type] = [];
+      groups[item.type].push(item);
+    });
+    const types = Object.keys(groups).filter((t) => groups[t].length >= 2);
+    const typeA = types[0];
+    const typeB = types[1];
+    const a1 = groups[typeA][0];
+    const a2 = groups[typeA][1];
+    const b1 = groups[typeB][0];
+    const due = Date.now() + 86400000;
+    const state = { currentId: a1.id, step: 6, q: {}, log: [] };
+    state.q[a1.id] = { seen: 3, wrong: 1, box: 2, lastStep: 5, due };
+    state.q[a2.id] = { seen: 1, wrong: 0, box: 2, lastStep: 6, due };
+    state.q[b1.id] = { seen: 2, wrong: 1, box: 2, lastStep: 4, due };
+    localStorage.setItem("astroQuizState.v3", JSON.stringify(state));
+    localStorage.setItem(
+      "astroQuizDaily.v1",
+      JSON.stringify({
+        day: window.AstroDaily.dayKey(Date.now()),
+        correct: 0,
+        completedAt: null,
+      })
+    );
+    localStorage.removeItem("astroQuizMockStats.v1");
+    return { typeA, typeB, a1: a1.id, a2: a2.id, b1: b1.id };
+  });
+  await reloadApp(page, tag, 'stats-seeded');
+  await page.click('#tabStats');
+  await page.waitForTimeout(200);
+  const seededDom = await readStatsDom();
+  eq(`${tag}/seeded-rate`, '自由刷题汇总正确率 4/6 → 67%', '67%', seededDom.rate);
+  eq(
+    `${tag}/seeded-overall`,
+    '自由刷题汇总答对 4 / 6 题',
+    '答对 4 / 6 题',
+    seededDom.overall
+  );
+  ok(
+    `${tag}/seeded-overall-fill`,
+    '总正确率进度条约 67%',
+    Math.abs(parseFloat(seededDom.overallWidth) - 66.67) <= 1,
+    `width=${seededDom.overallWidth}`
+  );
+  eq(
+    `${tag}/seeded-practice-source`,
+    '自由刷题来源显示 67% / 答对 4 / 6 题',
+    '67%|答对 4 / 6 题',
+    `${seededDom.sources[0].value}|${seededDom.sources[0].sub}`
+  );
+  eq(
+    `${tag}/seeded-mock-source`,
+    '尚未交卷模拟时全真模拟来源显示 — / 暂无作答',
+    '—|暂无作答',
+    `${seededDom.sources[1].value}|${seededDom.sources[1].sub}`
+  );
+  const rowA = seededDom.rows.find((row) => row.type === seed.typeA);
+  const rowB = seededDom.rows.find((row) => row.type === seed.typeB);
+  eq(
+    `${tag}/seeded-type-a`,
+    `${seed.typeA} 分类型正确率 3/4 → 75%`,
+    '75% · 3/4',
+    rowA ? rowA.value : 'missing'
+  );
+  eq(
+    `${tag}/seeded-type-b`,
+    `${seed.typeB} 分类型正确率 1/2 → 50%`,
+    '50% · 1/2',
+    rowB ? rowB.value : 'missing'
+  );
+  ok(
+    `${tag}/seeded-note-hidden`,
+    '有数据后「还没有作答记录」提示隐藏',
+    seededDom.noteHidden === true,
+    `noteHidden=${seededDom.noteHidden}`
+  );
+
+  // 注入全真模拟累计统计：typeA 1/1、1 套
+  await page.evaluate((typeA) => {
+    localStorage.setItem(
+      "astroQuizMockStats.v1",
+      JSON.stringify({
+        byType: { [typeA]: { total: 1, correct: 1 } },
+        exams: 1,
+      })
+    );
+  }, seed.typeA);
+  await reloadApp(page, tag, 'stats-mock-seeded');
+  await page.click('#tabStats');
+  await page.waitForTimeout(200);
+  const mergedDom = await readStatsDom();
+  eq(`${tag}/merged-rate`, '自由刷题 + 模拟合并正确率 5/7 → 71%', '71%', mergedDom.rate);
+  eq(`${tag}/merged-overall`, '合并后答对 5 / 7 题', '答对 5 / 7 题', mergedDom.overall);
+  eq(
+    `${tag}/merged-mock-source`,
+    '全真模拟来源显示 100% / 1 套已交卷 · 答对 1 / 1',
+    '100%|1 套已交卷 · 答对 1 / 1',
+    `${mergedDom.sources[1].value}|${mergedDom.sources[1].sub}`
+  );
+  const mergedA = mergedDom.rows.find((row) => row.type === seed.typeA);
+  eq(
+    `${tag}/merged-type-a`,
+    `${seed.typeA} 合并后 4/5 → 80%`,
+    '80% · 4/5',
+    mergedA ? mergedA.value : 'missing'
+  );
+  const shotStats = await screenshot(page, 'stats-overview.png', '360x640');
+  eq(
+    `${tag}/shot-stats-size`,
+    '学习统计页截图尺寸',
+    '360x640',
+    `${shotStats.width}x${shotStats.height}`
+  );
+
+  // 回到自由刷题答对 1 题，统计自动更新（自由刷题 5/7 + 模拟 1/1 = 6/8）
+  await page.click('#tabPractice');
+  await page.waitForTimeout(150);
+  const v3 = await readV3(page);
+  const item = await page.evaluate((id) => {
+    return (window.QUESTION_BANK || []).find((x) => x.id === id);
+  }, v3.currentId);
+  await page.locator(OPTION_SEL).nth(item.answer).click();
+  await waitForNextRendered(page, v3.currentId);
+  await page.click('#tabStats');
+  await page.waitForTimeout(200);
+  const updatedDom = await readStatsDom();
+  eq(`${tag}/updated-rate`, '新答对 1 题后合并正确率 6/8 → 75%', '75%', updatedDom.rate);
+  eq(`${tag}/updated-overall`, '新答对 1 题后答对 6 / 8 题', '答对 6 / 8 题', updatedDom.overall);
+  eq(
+    `${tag}/updated-practice-source`,
+    '自由刷题来源更新为 71% / 答对 5 / 7 题',
+    '71%|答对 5 / 7 题',
+    `${updatedDom.sources[0].value}|${updatedDom.sources[0].sub}`
+  );
+
+  ok(
+    `${tag}/no-console-errors`,
+    '学习统计流程无 console error / warning / pageerror / 请求失败',
+    watch.console.length === 0 &&
+      watch.pageerror.length === 0 &&
+      watch.requestfailed.length === 0,
+    watch.console.length || watch.pageerror.length || watch.requestfailed.length
+      ? JSON.stringify(watch)
+      : '0 条'
+  );
+
+  await ctx.close();
+}
+
 // ---- 全局：震动路径（原生桥优先，Web API 兜底） ----
 // 真机根因：Android WebView 的 navigator.vibrate 在静音模式 / 无手势 / 厂商 ROM
 // 等情况下会静默失败（Blink 仍可能返回 true），所以 app.js 优先调用 MainActivity
@@ -4108,6 +4422,12 @@ function staticChecks() {
     fs.existsSync(path.join(ROOT, 'www', 'exam.js'))
   );
   eq(
+    'global/www-stats-exists',
+    'www/stats.js 存在（学习统计模块）',
+    true,
+    fs.existsSync(path.join(ROOT, 'www', 'stats.js'))
+  );
+  eq(
     'global/www-daily-exists',
     'www/daily.js 存在（每日目标模块）',
     true,
@@ -4189,7 +4509,7 @@ function writeReport({ browserVersion, pwVersion, gitHead, launchError, wwwHits 
     '- v1 → v3：写入合法 `astroQuizState.v1`（`order/index/answers`）并移除 v3/v2，刷新后校验 `step/q/log` 与旧数据一致，且 v1 原始字符串保留。'
   );
   lines.push(
-    '- 冷启动：新浏览器上下文（localStorage 为空），连续 16 题全部点正确选项（box 2、3 天后才到期，不触发到期复习），用 `v3.log` 校验类型序列严格等于 `TYPE_ORDER` 每类 2 题。'
+    '- 冷启动：新浏览器上下文（localStorage 为空），连续 16 题全部点正确选项（box 2、3 天后才到期，不触发到期复习），用 `v3.log` 校验类型序列等于活跃类型按 `TYPE_ORDER` 每类 2 题轮转（题库精简后「时事与新闻」无题目，活跃类型为 7 类）。'
   );
   lines.push(
     '- v3 零容忍回退：注入 `currentId`/`q`/`log` 均含题库外 id 的 v3（并移除 v1/v2），刷新后校验整份 v3 被判非法并重写为空状态（step=0、q/log 空、currentId 合法），页面仍正常出题。对应 README 记录的“题库 ID 变更/删除 → 回退”已知限制。'
@@ -4273,11 +4593,26 @@ function writeReport({ browserVersion, pwVersion, gitHead, launchError, wwwHits 
     '- 持久化与隔离：刷新后默认自由刷题，点全真模拟恢复未交卷答题页（已答数保留）；结果页可「查看上次成绩」/「继续上次模拟」/「再考一次」；切回自由刷题后答对 1 题使每日目标从 0 变 1 / 10，证明模拟作答不影响每日目标。'
   );
   lines.push('');
+  lines.push('## 学习统计');
+  lines.push('');
+  lines.push(
+    '- 底部 Tab 栏包含「自由刷题」「全真模拟」「统计」三个入口；默认自由刷题，`#statsView` 隐藏；点统计后显示总正确率、自由刷题 / 全真模拟来源卡片与 8 个类型的分类型正确率，截图 `stats-overview.png`。'
+  );
+  lines.push(
+    '- 空数据：总正确率 `0%`、显示「还没有作答记录」、8 个类型行均为「暂无作答」、两个来源卡片为 `— / 暂无作答`。'
+  );
+  lines.push(
+    '- 自由刷题统计：注入 `astroQuizState.v3` 的 `q.seen/wrong` 后，总正确率、分类型正确率与手算一致（如 typeA 3/4 → 75%、typeB 1/2 → 50%），不依赖 log 500 条上限。'
+  );
+  lines.push(
+    '- 全真模拟累计：交卷后写入 `astroQuizMockStats.v1`，统计页与自由刷题合并显示总正确率/分类型正确率；再答对一题后统计自动更新。'
+  );
+  lines.push('');
   lines.push('## 控制台错误 / 页面异常 / 请求失败');
   lines.push('');
   if (consoleErrors.length === 0) {
     lines.push(
-      '无（两个视口 + 每日目标独立 context + 震动路径 context + 跨午夜 context 全程 0 条 console error / warning / pageerror / requestfailed）。'
+      '无（两个视口 + 每日目标 + 全真模拟 + 学习统计 + 震动路径 + 跨午夜 context 全程 0 条 console error / warning / pageerror / requestfailed）。'
     );
   } else {
     lines.push('| 视口 | 类型 | 内容 |');
@@ -4308,7 +4643,7 @@ function writeReport({ browserVersion, pwVersion, gitHead, launchError, wwwHits 
   lines.push('');
   if (longSummary) {
     lines.push(
-      `- 综合最长（题干长度 + 最长选项长度）：\`${longSummary.optionsHeavy.id}\`（题干 ${longSummary.optionsHeavy.stemLen} 字，最长选项 ${longSummary.optionsHeavy.maxOptLen} 字）；`
+      `- 最长选项：\`${longSummary.optionsHeavy.id}\`（最长选项 ${longSummary.optionsHeavy.maxOptLen} 字，题干 ${longSummary.optionsHeavy.stemLen} 字）；`
     );
     lines.push(
       `- 最长题干：\`${longSummary.stemHeavy.id}\`（${longSummary.stemHeavy.stemLen} 字）；`
@@ -4439,6 +4774,7 @@ try {
   await testColdStart(browser);
   await testDailyGoal(browser);
   await testMockExam(browser);
+  await testStats(browser);
   await testVibrationBridge(browser);
   await testDailyMidnight(browser);
 } catch (err) {
