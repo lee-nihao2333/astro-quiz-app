@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f1e">
+  <meta name="color-scheme" content="dark">
+  <title>天文知识竞赛</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="quiz" id="quiz">
+    <section class="daily" id="daily" aria-label="每日目标" hidden>
+      <div class="daily-head">
+        <span class="daily-label">今日目标</span>
+        <span class="daily-count" id="dailyCount">0 / 10</span>
+      </div>
+      <div class="daily-track" id="dailyTrack" role="progressbar" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" aria-valuetext="今日答对 0 / 10">
+        <div class="daily-fill" id="dailyFill"></div>
+      </div>
+    </section>
+    <p class="free-mode" id="freeMode" hidden>今日目标已完成 · 自由刷题</p>
+
+    <h1 class="question" id="question"></h1>
+    <p class="question-type" id="questionType"></p>
+    <div class="options" id="options"></div>
+    <div class="explain" id="explain" hidden>
+      <p class="explain-text" id="explainText"></p>
+      <p class="explain-hint" id="explainHint" hidden>轻触继续</p>
+    </div>
+    <p class="swipe-hint" id="swipeHint" hidden>右滑查看上一题</p>
+  </main>
+
+  <section class="mock-view" id="mockView" hidden>
+    <!-- 选卷 -->
+    <div class="mock-panel" id="mockSelect">
+      <h2 class="mock-title">全真模拟</h2>
+      <p class="mock-subtitle">选择一套真题开始模拟；作答期间不显示答案，交卷后才能查看答案与解析。</p>
+      <div class="resume-slot" id="resumeSlot" hidden></div>
+      <div class="paper-list" id="paperList"></div>
+    </div>
+
+    <!-- 答题 -->
+    <div class="mock-panel" id="mockExam" hidden>
+      <div class="exam-head">
+        <button type="button" class="menu-btn" id="examMenuBtn" aria-label="打开题号侧边栏" aria-expanded="false" aria-controls="examSidebar">
+          <span></span><span></span><span></span>
+        </button>
+        <span class="exam-progress" id="examProgress"></span>
+      </div>
+      <div class="exam-progressbar" id="examProgressbar" role="progressbar" aria-label="答题进度" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="已答 0 / 0">
+        <div class="exam-progressbar-fill" id="examProgressFill"></div>
+      </div>
+      <h2 class="exam-question" id="examQuestion"></h2>
+      <p class="question-type" id="examType"></p>
+      <div class="options exam-options" id="examOptions"></div>
+      <div class="exam-actions">
+        <button type="button" class="btn-ghost" id="examPrev">上一题</button>
+        <button type="button" class="btn-primary" id="examNext">下一题</button>
+        <button type="button" class="btn-submit" id="examSubmit">交卷</button>
+      </div>
+      <p class="exam-hint" id="examHint" hidden></p>
+    </div>
+
+    <!-- 结果 / 复盘 -->
+    <div class="mock-panel" id="mockResult" hidden>
+      <h2 class="mock-title" id="resultTitle">模拟结果</h2>
+      <p class="result-score" id="resultScore"></p>
+      <p class="result-meta" id="resultMeta"></p>
+      <div class="result-review" id="resultReview"></div>
+      <div class="exam-actions">
+        <button type="button" class="btn-primary" id="retryExam">再考一次</button>
+        <button type="button" class="btn-ghost" id="backToSelect">选择其他试卷</button>
+      </div>
+    </div>
+
+    <!-- 题号侧边栏 -->
+    <div class="sidebar-backdrop" id="examBackdrop" hidden></div>
+    <aside class="mock-sidebar exam-sidebar" id="examSidebar" role="dialog" aria-modal="true" aria-label="题号" aria-hidden="true">
+      <div class="mock-sidebar-head">
+        <span class="mock-sidebar-title">题号</span>
+        <button type="button" class="sidebar-close" id="examSidebarClose" aria-label="关闭题号菜单">×</button>
+      </div>
+      <p class="mock-sidebar-sub">点题号跳转；已答题会高亮显示。</p>
+      <div class="exam-map" id="examMap" aria-label="题号"></div>
+      <button type="button" class="btn-ghost sidebar-back" id="examBack">返回选卷</button>
+    </aside>
+  </section>
+
+  <section class="stats-view" id="statsView" hidden>
+    <h2 class="mock-title">学习统计</h2>
+    <p class="mock-subtitle">统计自由刷题的全部作答，以及全真模拟已交卷的试卷；新的作答会自动计入。</p>
+    <div class="stats-overall">
+      <div class="stats-overall-rate" id="statsRate">0%</div>
+      <div class="stats-overall-label" id="statsOverall">答对 0 / 0 题</div>
+      <div class="stats-bar"><div class="stats-bar-fill" id="statsOverallFill"></div></div>
+    </div>
+    <div class="stats-sources" id="statsSources"></div>
+    <h3 class="stats-section-title">分类型正确率</h3>
+    <div class="stats-list" id="statsList"></div>
+    <p class="stats-note" id="statsNote">还没有作答记录，去自由刷题或做一套模拟吧。</p>
+  </section>
+
+  <nav class="tabbar" id="tabbar" aria-label="模式切换">
+    <button type="button" class="tab is-active" id="tabPractice" data-tab="practice" aria-selected="true">
+      <span class="tab-icon" aria-hidden="true">✦</span>
+      <span class="tab-label">自由刷题</span>
+    </button>
+    <button type="button" class="tab" id="tabMock" data-tab="mock" aria-selected="false">
+      <span class="tab-icon" aria-hidden="true">▤</span>
+      <span class="tab-label">全真模拟</span>
+    </button>
+    <button type="button" class="tab" id="tabStats" data-tab="stats" aria-selected="false">
+      <span class="tab-icon" aria-hidden="true">▥</span>
+      <span class="tab-label">统计</span>
+    </button>
+  </nav>
+
+  <div class="celebrate" id="celebrate" aria-hidden="true" hidden>
+    <div class="celebrate-glow"></div>
+    <div class="celebrate-card">
+      <div class="celebrate-emoji">🎉</div>
+      <div class="celebrate-title">今日目标达成！</div>
+      <div class="celebrate-sub" id="celebrateSub">10 / 10 · 已进入自由刷题</div>
+    </div>
+    <div class="confetti" id="confetti"></div>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="daily.js"></script>
+  <script src="exam.js"></script>
+  <script src="stats.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
