@@ -8,6 +8,8 @@
   const V3_KEY = "astroQuizState.v3";
   const V2_KEY = "astroQuizState.v2";
   const V1_KEY = "astroQuizState.v1";
+  const HISTORY_KEY = "astroQuizHistory.v1";
+  const HISTORY_LIMIT = 100;
   const LETTERS = ["A", "B", "C", "D"];
   const FEEDBACK_MS = 600; // 答完后显示对错的时间
   const FADE_MS = 150; // 淡出 / 淡入各自的时长
@@ -24,6 +26,7 @@
   const $explain = document.getElementById("explain");
   const $explainText = document.getElementById("explainText");
   const $explainHint = document.getElementById("explainHint");
+  const $swipeHint = document.getElementById("swipeHint");
   const $daily = document.getElementById("daily");
   const $dailyCount = document.getElementById("dailyCount");
   const $dailyTrack = document.getElementById("dailyTrack");
@@ -97,6 +100,20 @@
   let unlockTimer = 0;
   let celebrateTimer = 0;
   let midnightTimer = 0;
+  let history = []; // 自由刷题已答记录（用于右滑回看）
+  let reviewIndex = -1; // -1 表示当前实时题；否则为 history 下标
+  let swipeGuardUntil = 0;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchActive = false;
+  let swipeAxis = null;
+  let swipeAnimating = false;
+  let swipeSnapTimer = 0;
+  let swipeCommitTimer = 0;
+  let swipeLayers = null;
+  let swipeTemplate = null;
+  let swipeRaf = 0;
+  let swipePendingDx = 0;
 
   // ---------------- 错误提示 ----------------
 
@@ -187,6 +204,62 @@
     } catch (err) {
       /* 隐私模式 / 存储被禁用时忽略，仍可继续做题 */
     }
+  }
+
+  // ---------------- 自由刷题历史（右滑回看上一题） ----------------
+
+  // 历史记录只保存「做过的题 + 当时的选择」，用于回看；不参与 v3 的算法/每日目标。
+  function loadHistory() {
+    const raw = readStored(HISTORY_KEY);
+    const list = [];
+    if (Array.isArray(raw)) {
+      raw.forEach(function (entry) {
+        if (!isPlainObject(entry)) return;
+        if (typeof entry.id !== "string" || !byId.has(entry.id)) return;
+        if (
+          !Number.isInteger(entry.choice) ||
+          entry.choice < 0 ||
+          entry.choice > 3 ||
+          typeof entry.ok !== "boolean"
+        ) {
+          return;
+        }
+        list.push({ id: entry.id, choice: entry.choice, ok: entry.ok });
+      });
+    }
+    history = list.slice(-HISTORY_LIMIT);
+    reviewIndex = -1;
+  }
+
+  function saveHistory() {
+    try {
+      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch (err) {
+      /* 存储不可用时忽略，本次运行仍可回看 */
+    }
+  }
+
+  function pushHistory(item, choice, ok) {
+    history.push({ id: item.id, choice: choice, ok: ok });
+    if (history.length > HISTORY_LIMIT) {
+      history = history.slice(-HISTORY_LIMIT);
+    }
+    reviewIndex = -1;
+    saveHistory();
+  }
+
+  function updateSwipeHint() {
+    if (!$swipeHint) return;
+    const show =
+      activeTab === "practice" &&
+      reviewIndex < 0 &&
+      !locked &&
+      !awaitingContinue &&
+      !celebrating &&
+      !swipeAnimating &&
+      history.length > 0;
+    $swipeHint.textContent = "右滑查看上一题";
+    $swipeHint.hidden = !show;
   }
 
   // ---------------- 每日目标（daily.js） ----------------
@@ -588,7 +661,13 @@
   function setActiveTab(tab, options) {
     if (tab !== "practice" && tab !== "mock" && tab !== "stats") return;
     if (examSidebarOpen) closeExamSidebar();
+    if (swipeLayers) cleanupSwipeLayers();
+    if (activeTab === "practice" && reviewIndex >= 0 && state) {
+      reviewIndex = -1;
+      render();
+    }
     activeTab = tab;
+    if (tab === "practice" && state) scrollToTop();
     $quiz.hidden = tab !== "practice";
     $mockView.hidden = tab !== "mock";
     $statsView.hidden = tab !== "stats";
@@ -1151,6 +1230,7 @@
         return [item.id, item];
       })
     );
+    loadHistory();
 
     const now = Date.now();
 
@@ -1187,6 +1267,7 @@
     renderDaily();
     scheduleMidnightReset();
     render();
+    buildSwipeTemplate();
 
     loadExam();
     papers = E.buildPapers(bank);
@@ -1205,13 +1286,24 @@
     return byId.get(state.currentId);
   }
 
+  function scrollToTop() {
+    // Android WebView 的滚动容器不一定是 window，body/documentElement 也一起归零。
+    window.scrollTo(0, 0);
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+  }
+
   function render() {
     const item = currentItem();
     if (!item) {
       showLoadFailure("当前题目 id 不在题库中：" + String(state.currentId));
       return;
     }
+    reviewIndex = -1;
+    $quiz.classList.remove("review");
     hideExplanation();
+    if ($explainHint) $explainHint.textContent = "轻触继续";
+    if ($swipeHint) $swipeHint.hidden = true;
     $question.textContent = item.q;
     $questionType.textContent = "类别：" + item.type;
 
@@ -1235,6 +1327,9 @@
       });
       $options.appendChild(button);
     });
+    // 固定顶部对齐后，确保每道新题都从顶部开始，避免上一题滚动位置把每日目标顶出屏幕
+    scrollToTop();
+    updateSwipeHint();
   }
 
   // 在选项上标出正确 / 错误：正确项绿色，选错时选中项红色
@@ -1251,10 +1346,11 @@
 
   // 解析文本来自 data 的 explain，只含少量 **加粗** 标记；
   // 用 textContent 逐段构建，避免把数据当 HTML 注入。
-  function setExplanation(text) {
+  function setExplanation(text, scrollIntoView) {
     appendRichText($explainText, text);
     $explain.hidden = false;
     $explainHint.hidden = true;
+    if (scrollIntoView === false) return;
     requestAnimationFrame(function () {
       $explain.scrollIntoView({ block: "nearest" });
     });
@@ -1267,6 +1363,346 @@
     $explainHint.hidden = true;
   }
 
+  // 回看历史题：显示当时选择/正确答案与解析，不再允许作答
+  function renderReview() {
+    const entry = history[reviewIndex];
+    const item = entry ? byId.get(entry.id) : null;
+    if (!entry || !item) {
+      reviewIndex = -1;
+      render();
+      return;
+    }
+    clearTimeout(feedbackTimer);
+    clearTimeout(swapTimer);
+    clearTimeout(unlockTimer);
+    locked = false;
+    awaitingContinue = false;
+    $quiz.classList.remove("fade");
+    $quiz.classList.add("review");
+    hideExplanation();
+    $question.textContent = item.q;
+    $questionType.textContent = "类别：" + item.type;
+
+    $options.textContent = "";
+    item.options.forEach(function (text, index) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "option";
+      button.setAttribute("aria-disabled", "true");
+      if (index === item.answer) {
+        button.classList.add("correct");
+      } else if (entry.choice !== item.answer && index === entry.choice) {
+        button.classList.add("wrong");
+      }
+      const letter = document.createElement("span");
+      letter.className = "letter";
+      letter.textContent = LETTERS[index];
+      const label = document.createElement("span");
+      label.className = "option-text";
+      label.textContent = text;
+      button.append(letter, label);
+      $options.appendChild(button);
+    });
+
+    setExplanation(item.explain, false);
+    $explainHint.textContent = "右滑上一题 · 左滑返回";
+    $explainHint.hidden = false;
+    if ($swipeHint) $swipeHint.hidden = true;
+    scrollToTop();
+  }
+
+  function canSwipeBack() {
+    if (reviewIndex < 0) return history.length > 0;
+    return reviewIndex > 0;
+  }
+
+  function canSwipeForward() {
+    return reviewIndex >= 0;
+  }
+
+  function applyReviewBack() {
+    if (!canSwipeBack()) return false;
+    if (reviewIndex < 0) {
+      reviewIndex = history.length - 1;
+    } else {
+      reviewIndex -= 1;
+    }
+    renderReview();
+    return true;
+  }
+
+  function applyReviewForward() {
+    if (reviewIndex < 0) return false;
+    if (reviewIndex < history.length - 1) {
+      reviewIndex += 1;
+      renderReview();
+    } else {
+      reviewIndex = -1;
+      render();
+    }
+    return true;
+  }
+
+  function goReviewBack() {
+    if (activeTab !== "practice" || locked || celebrating || awaitingContinue) {
+      return false;
+    }
+    if (swipeAnimating) return false;
+    return applyReviewBack();
+  }
+
+  function goReviewForward() {
+    if (swipeAnimating || reviewIndex < 0) return false;
+    return applyReviewForward();
+  }
+
+  function removePageIds(page) {
+    page.removeAttribute("id");
+    page.querySelectorAll("[id]").forEach(function (el) {
+      el.removeAttribute("id");
+    });
+  }
+
+  function styleSwipeLayer(page, rect) {
+    page.classList.add("swipe-page");
+    page.classList.remove(
+      "quiz-fade",
+      "fade",
+      "swipe-animate",
+      "swipe-page-animate"
+    );
+    page.style.position = "fixed";
+    page.style.left = rect.left + "px";
+    page.style.top = rect.top + "px";
+    page.style.width = rect.width + "px";
+    page.style.maxWidth = "none";
+    page.style.margin = "0";
+    page.style.zIndex = "16";
+    page.style.pointerEvents = "none";
+    page.style.willChange = "transform";
+    page.style.visibility = "visible";
+    page.style.opacity = "1";
+  }
+
+  function fillSwipePage(page, target) {
+    let item = null;
+    let entry = null;
+    if (target.kind === "review") {
+      entry = history[target.index];
+      item = entry ? byId.get(entry.id) : null;
+    } else {
+      item = byId.get(state.currentId);
+    }
+    if (!item) return false;
+    const question = page.querySelector(".question");
+    const type = page.querySelector(".question-type");
+    const options = page.querySelector(".options");
+    const explain = page.querySelector(".explain");
+    const explainText = page.querySelector(".explain-text");
+    const explainHint = page.querySelector(".explain-hint");
+    const swipeHint = page.querySelector(".swipe-hint");
+    if (question) question.textContent = item.q;
+    if (type) type.textContent = "类别：" + item.type;
+    if (swipeHint) swipeHint.hidden = true;
+    if (!options) return false;
+    options.textContent = "";
+    item.options.forEach(function (text, index) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "option";
+      button.tabIndex = -1;
+      if (target.kind === "review") {
+        button.setAttribute("aria-disabled", "true");
+        if (index === item.answer) {
+          button.classList.add("correct");
+        } else if (entry.choice !== item.answer && index === entry.choice) {
+          button.classList.add("wrong");
+        }
+      }
+      const letter = document.createElement("span");
+      letter.className = "letter";
+      letter.textContent = LETTERS[index];
+      const label = document.createElement("span");
+      label.className = "option-text";
+      label.textContent = text;
+      button.append(letter, label);
+      options.appendChild(button);
+    });
+    if (!explain || !explainText || !explainHint) return false;
+    explainText.textContent = "";
+    if (target.kind === "review") {
+      appendRichText(explainText, item.explain);
+      explain.hidden = false;
+      explainHint.textContent = "右滑上一题 · 左滑返回";
+      explainHint.hidden = false;
+    } else {
+      explain.hidden = true;
+      explainText.textContent = "";
+      explainHint.hidden = true;
+    }
+    return true;
+  }
+
+  function getSwipeTarget(direction) {
+    if (direction > 0) {
+      if (history.length === 0) return null;
+      if (reviewIndex < 0) return { kind: "review", index: history.length - 1 };
+      if (reviewIndex > 0) return { kind: "review", index: reviewIndex - 1 };
+      return null;
+    }
+    if (reviewIndex < 0) return null;
+    if (reviewIndex < history.length - 1) {
+      return { kind: "review", index: reviewIndex + 1 };
+    }
+    return { kind: "live" };
+  }
+
+  function buildSwipeTemplate() {
+    if (swipeTemplate) return;
+    swipeTemplate = $quiz.cloneNode(true);
+    removePageIds(swipeTemplate);
+    swipeTemplate.classList.add("swipe-page");
+    swipeTemplate.style.position = "fixed";
+    swipeTemplate.style.left = "0";
+    swipeTemplate.style.top = "0";
+    swipeTemplate.style.width = "100%";
+    swipeTemplate.style.maxWidth = "none";
+    swipeTemplate.style.margin = "0";
+    swipeTemplate.style.zIndex = "16";
+    swipeTemplate.style.pointerEvents = "none";
+  }
+
+  // 目标页复用同一个模板：只同步每日目标条，题目/选项/解析由 fillSwipePage 重填。
+  function syncSwipeChrome(page) {
+    ["daily", "free-mode"].forEach(function (className) {
+      const source = $quiz.querySelector("." + className);
+      const target = page.querySelector("." + className);
+      if (!source || !target) return;
+      const clone = source.cloneNode(true);
+      removePageIds(clone);
+      target.replaceWith(clone);
+    });
+  }
+
+  function createSwipeLayers(direction, target) {
+    if (swipeLayers) return true;
+    const rect = $quiz.getBoundingClientRect();
+    if (rect.width <= 0) return false;
+    // 目标页复用预建模板，滑动时不再整页 clone；当前页直接用真实 #quiz 作为滑出层。
+    const incoming = swipeTemplate;
+    if (!incoming) return false;
+    incoming.classList.remove("review", "fade");
+    incoming.style.transform = "";
+    syncSwipeChrome(incoming);
+    styleSwipeLayer(incoming, rect);
+    if (!fillSwipePage(incoming, target)) {
+      return false;
+    }
+    document.body.appendChild(incoming);
+    const width = rect.width;
+    incoming.style.transform =
+      "translateX(" + (direction > 0 ? -width : width) + "px)";
+    $quiz.style.transition = "none";
+    $quiz.style.willChange = "transform";
+    $quiz.style.transform = "translateX(0px)";
+    swipeLayers = {
+      incoming: incoming,
+      width: width,
+      direction: direction,
+      target: target,
+    };
+    swipeAnimating = true;
+    if ($swipeHint) $swipeHint.hidden = true;
+    return true;
+  }
+
+  function positionSwipeLayers(dx) {
+    if (!swipeLayers) return;
+    const width = swipeLayers.width;
+    $quiz.style.transform = "translateX(" + dx + "px)";
+    swipeLayers.incoming.style.transform =
+      "translateX(" +
+      (dx + (swipeLayers.direction > 0 ? -width : width)) +
+      "px)";
+  }
+
+  function scheduleSwipePosition(dx) {
+    swipePendingDx = dx;
+    if (swipeRaf) return;
+    swipeRaf = requestAnimationFrame(function () {
+      swipeRaf = 0;
+      if (swipeLayers) positionSwipeLayers(swipePendingDx);
+    });
+  }
+
+  function cleanupSwipeLayers() {
+    clearTimeout(swipeCommitTimer);
+    if (swipeRaf) {
+      cancelAnimationFrame(swipeRaf);
+      swipeRaf = 0;
+    }
+    if (!swipeLayers) return;
+    swipeLayers.incoming.classList.remove("swipe-page-animate");
+    if (swipeLayers.incoming.parentNode) {
+      swipeLayers.incoming.parentNode.removeChild(swipeLayers.incoming);
+    }
+    swipeLayers = null;
+    $quiz.classList.remove("swipe-real-animate");
+    $quiz.style.transition = "";
+    $quiz.style.transform = "";
+    $quiz.style.willChange = "";
+    swipeAnimating = false;
+    updateSwipeHint();
+  }
+
+  function finishSwipe(commit) {
+    if (!swipeLayers) return false;
+    const layers = swipeLayers;
+    const direction = layers.direction;
+    const width = layers.width;
+    swipeAnimating = true;
+    layers.incoming.classList.add("swipe-page-animate");
+    $quiz.classList.add("swipe-real-animate");
+    if (commit) {
+      layers.incoming.style.transform = "translateX(0px)";
+      $quiz.style.transform =
+        "translateX(" + (direction > 0 ? width : -width) + "px)";
+    } else {
+      layers.incoming.style.transform =
+        "translateX(" + (direction > 0 ? -width : width) + "px)";
+      $quiz.style.transform = "translateX(0px)";
+    }
+    clearTimeout(swipeCommitTimer);
+    swipeCommitTimer = setTimeout(function () {
+      if (commit && layers.target) {
+        // 当前页已滑出屏幕，此时在屏幕外渲染目标题，避免切换瞬间卡顿。
+        if (layers.target.kind === "review") {
+          reviewIndex = layers.target.index;
+          renderReview();
+        } else {
+          reviewIndex = -1;
+          render();
+        }
+      }
+      $quiz.classList.remove("swipe-real-animate");
+      $quiz.style.transition = "none";
+      $quiz.style.transform = "translateX(0px)";
+      void $quiz.offsetWidth;
+      layers.incoming.classList.remove("swipe-page-animate");
+      if (layers.incoming.parentNode) {
+        layers.incoming.parentNode.removeChild(layers.incoming);
+      }
+      swipeLayers = null;
+      $quiz.style.transition = "";
+      $quiz.style.transform = "";
+      $quiz.style.willChange = "";
+      swipeAnimating = false;
+      if (commit) swipeGuardUntil = Date.now() + 500;
+      updateSwipeHint();
+    }, 220);
+    return true;
+  }
+
   // 淡出 → 渲染下一题 → 淡入 → 解锁
   function goToNext() {
     clearTimeout(swapTimer);
@@ -1277,6 +1713,7 @@
       $quiz.classList.remove("fade");
       unlockTimer = setTimeout(function () {
         locked = false;
+        updateSwipeHint();
       }, FADE_MS);
     }, FADE_MS);
   }
@@ -1300,6 +1737,9 @@
 
   function choose(choice) {
     if (locked || !state || activeTab !== "practice") return;
+    if (reviewIndex >= 0 || swipeAnimating) return;
+    if (Date.now() < swipeGuardUntil) return;
+    if ($swipeHint) $swipeHint.hidden = true;
     locked = true;
 
     const item = currentItem();
@@ -1316,6 +1756,7 @@
     state = next;
     // 先落盘（含下一题 currentId），反馈 / 切换期间退出也不会丢进度
     saveState();
+    pushHistory(item, choice, ok);
 
     // 只有答对才推进每日目标；达到每日目标题数时会触发震动 + 完成特效，随后进入自由刷题
     const completedNow = recordDaily(ok, now);
@@ -1371,11 +1812,149 @@
     scheduleMidnightReset();
   });
 
+  // 自由刷题手势：手指从左往右滑 = 上一题；回看状态从右往左滑 = 下一题/回到当前题。
+  // 拖动时同时渲染「当前页 / 目标页」两页一起移动，松手播放 0.2s 翻页动画。
+  function isSwipeGestureTarget(event) {
+    const target = event.target;
+    if (!target || !target.closest) return true;
+    // 底部 Tab、庆祝层不参与滑动手势
+    return !target.closest(".tabbar, #celebrate");
+  }
+
+  document.addEventListener(
+    "touchstart",
+    function (event) {
+      if (activeTab !== "practice") return;
+      if (!isSwipeGestureTarget(event)) return;
+      if (!event.touches || event.touches.length !== 1) return;
+      if (locked || awaitingContinue || celebrating || swipeAnimating) return;
+      clearTimeout(swipeSnapTimer);
+      $quiz.classList.remove("swipe-animate");
+      $quiz.style.transform = "";
+      touchStartX = event.touches[0].clientX;
+      touchStartY = event.touches[0].clientY;
+      touchActive = true;
+      swipeAxis = null;
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    "touchmove",
+    function (event) {
+      if (!touchActive) return;
+      if (!event.touches || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const dx = touch.clientX - touchStartX;
+      const dy = touch.clientY - touchStartY;
+      if (swipeAxis === null) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
+        // 水平分量达到垂直分量的 0.8 即可进入滑动，比 1.2 更宽松
+        swipeAxis = Math.abs(dx) >= Math.abs(dy) * 0.8 ? "x" : "y";
+        if (swipeAxis === "y") return;
+      }
+      if (swipeAxis !== "x") return;
+      if ($swipeHint) $swipeHint.hidden = true;
+      if (event.cancelable) event.preventDefault();
+      const direction = dx > 0 ? 1 : -1;
+      if (!swipeLayers) {
+        const target = getSwipeTarget(direction);
+        if (!target) return;
+        if (!createSwipeLayers(direction, target)) return;
+        positionSwipeLayers(dx);
+      } else {
+        scheduleSwipePosition(dx);
+      }
+    },
+    { passive: false }
+  );
+
+  document.addEventListener(
+    "touchend",
+    function (event) {
+      if (!touchActive) return;
+      touchActive = false;
+      if (activeTab !== "practice") {
+        if (swipeLayers) cleanupSwipeLayers();
+        return;
+      }
+      if (!event.changedTouches || event.changedTouches.length === 0) {
+        swipeAxis = null;
+        if (swipeLayers) cleanupSwipeLayers();
+        return;
+      }
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - touchStartX;
+      const dy = touch.clientY - touchStartY;
+      if (swipeRaf) {
+        cancelAnimationFrame(swipeRaf);
+        swipeRaf = 0;
+      }
+      if (swipeLayers) positionSwipeLayers(dx);
+      const width = ($quiz.getBoundingClientRect().width || 360);
+      const threshold = Math.max(26, Math.min(72, width * 0.08));
+      const horizontal =
+        Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 0.8;
+      const axis = swipeAxis;
+      swipeAxis = null;
+      if (axis === "y" || (axis === null && !horizontal)) {
+        if (swipeLayers) cleanupSwipeLayers();
+        return;
+      }
+      swipeGuardUntil = Date.now() + 600;
+      if (swipeLayers && horizontal) {
+        finishSwipe(true);
+      } else {
+        if (swipeLayers) finishSwipe(false);
+        else updateSwipeHint();
+      }
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    "touchcancel",
+    function () {
+      touchActive = false;
+      swipeAxis = null;
+      if (swipeLayers) cleanupSwipeLayers();
+      updateSwipeHint();
+    },
+    { passive: true }
+  );
+
+  // 滑动手势结束后，短时间吞掉落在题目区的 click，避免误触选项导致作答/震动
+  document.addEventListener(
+    "click",
+    function (event) {
+      if (activeTab !== "practice") return;
+      if (Date.now() >= swipeGuardUntil) return;
+      const target = event.target;
+      if (target && target.closest && target.closest("#quiz")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    },
+    true
+  );
+
   // 桌面/外接键盘快捷作答（A/B/C/D 或 1/2/3/4）：
   // 自由刷题 / 全真模拟答题页均可用；界面不展示额外文字。
   document.addEventListener("keydown", function (event) {
     if (examSidebarOpen || awaitingContinue) return;
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (activeTab === "practice") {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        goReviewBack();
+        return;
+      }
+      if (event.key === "ArrowRight" && reviewIndex >= 0) {
+        event.preventDefault();
+        goReviewForward();
+        return;
+      }
+    }
     const key = String(event.key || "").toUpperCase();
     let choice = LETTERS.indexOf(key);
     if (choice === -1 && "1234".indexOf(key) !== -1) {

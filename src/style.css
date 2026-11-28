@@ -97,9 +97,10 @@ body::before {
   position: relative;
   width: 100%;
   max-width: 560px;
-  /* 上下 auto 在内容放得下时居中；内容超高时自动变为 0，避免顶部被 flex 居中裁切 */
-  margin: auto;
+  /* 自由刷题固定顶部对齐：不同题高不再改变整页 top，避免滑动/切题时文字上下跳 */
+  margin: 0 auto auto;
   transition: opacity 0.15s ease;
+  will-change: transform;
 }
 
 .quiz.fade {
@@ -188,10 +189,8 @@ body::before {
   gap: 8px;
   padding: 8px max(16px, var(--safe-right)) max(8px, var(--safe-bottom))
     max(16px, var(--safe-left));
-  background: rgba(9, 13, 25, 0.94);
+  background: rgba(9, 13, 25, 0.97);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
 }
 
 .tab {
@@ -1270,4 +1269,27 @@ body.sidebar-open {
 
 .stats-note[hidden] {
   display: none;
+}
+
+/* 自由刷题：右滑查看上一题提示 */
+.swipe-hint {
+  margin-top: 16px;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.quiz.review .option {
+  cursor: default;
+}
+
+/* 右滑回看：当前页 / 目标页同时跟手移动，松手后一起滑入 */
+.swipe-page-animate {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 右滑时当前页作为滑出层参与动画 */
+.quiz.swipe-real-animate {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }

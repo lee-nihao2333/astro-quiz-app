@@ -562,3 +562,25 @@ formatPercent(rate) -> "78%"
 - `#statsView`：统计视图；`#statsRate`（总正确率）、`#statsOverall`（答对 X / Y 题）、`#statsOverallFill`、`#statsSources`（自由刷题 / 全真模拟来源卡片）、`#statsList`（8 个类型行：`.stats-type`、`.stats-value`、`.stats-bar-fill`）、`#statsNote`。
 - `#tabStats` 点击进入统计；默认隐藏。
 - 验收：`qa/verify.mjs` 的 `testStats`（空数据、自由刷题汇总、模拟累计、分类型、来源、新增作答自动更新），模拟交卷后写入 `astroQuizMockStats.v1`；截图 `qa/stats-overview.png`。
+
+## 16. 自由刷题右滑回看契约（app 接入）
+
+### 16.1 规则
+
+- 自由刷题答完一题并进入下一题后，可用「从左往右滑」回看上一题；继续右滑逐题回看更早记录，处于最旧一条时右滑不再变化。
+- 回看时直接显示该题当时的作答结果：正确项绿色；答错时选中项红色；同时展开解析（答对也显示）。选项不可再次点击，不重新作答。
+- 回看状态从右往左滑可逐题前进，最末一条后再左滑回到当前实时题；当前实时题左滑不改变界面。
+- 回看不修改 `astroQuizState.v3` / 每日目标 / 学习统计；全真模拟不支持该手势。
+- 历史独立保存在 `localStorage["astroQuizHistory.v1"]`，最多 100 条 `{ id, choice, ok }`；刷新后仍可回看，非法 id/choice 会被过滤。
+- 桌面端 `←` 回看上一题，`→` 仅在回看状态前进。
+
+### 16.2 手势与 DOM
+
+- 手势监听挂在 `document` 的 `touchstart` / `touchmove` / `touchend`（排除 `.tabbar`、`#celebrate` 的起手，`activeTab` 必须是自由刷题）：屏幕任意位置（含下半部分空白区域）都能触发；水平分量为垂直分量的 0.8 倍以上即识别为横滑；松手水平位移 ≥ 屏宽 8%（最小 26px、最大 72px）触发。拖动时当前页直接用真实 `#quiz`，目标页用单个 `.swipe-page` 副本，两页同时跟随手指 `translateX`，页面之间无空隙；松手播放 0.2s 双页滑出/滑入动画。触发后 600ms 内忽略题目区 click，避免手势误答/误触震动；右滑回看不修改每日目标。
+- 自由刷题 `#quiz` 固定顶部对齐（`margin: 0 auto auto`），不同题高的 `#quiz` top 与题目文字 top 保持不变，滑动/切题时不得上下跳；新题 `render()` 必须 `window.scrollTo(0,0)`，确保每日目标进度条始终可见。
+- 回看时 `#quiz` 加 `.review` 类；`#explain` 展示解析；`#explainHint` 文本为「右滑上一题 · 左滑返回」；实时题时 `#swipeHint` 显示「右滑查看上一题」，无历史/回看/反馈中隐藏。
+- 切换底部 Tab、刷新后回看状态清除，但历史保留。
+
+### 16.3 验收
+
+- `qa/verify.mjs` 的 `testSwipeHistory`：无历史右滑无变化、答两题后逐题回看正确/错误样式与解析、最旧一条不再后退、左滑前进回当前题、刷新后历史保留；截图 `qa/swipe-review.png`。
