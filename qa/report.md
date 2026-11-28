@@ -1,11 +1,11 @@
 # Web 端验收报告（qa/verify.mjs）
 
-- 生成时间：2026-11-28T02:03:04.812Z
+- 生成时间：2026-11-28T05:16:08.700Z
 - 被测页面：`/home/marvin/astro-quiz-app/www/index.html`（file:// 打开，未启动服务器）
 - 浏览器：Chromium 156.0.8078.4（playwright-core 1.64.1）
 - 视口：360×640、412×915（deviceScaleFactor=1，isMobile+hasTouch）
-- git HEAD：e3ee587
-- 结论：**全部通过**（共 467 条断言，通过 467）
+- git HEAD：d7d63bc
+- 结论：**全部通过**（共 491 条断言，通过 491）
 
 ## 断言明细
 
@@ -23,28 +23,28 @@
 | 10 | 360x640/daily-count-initial | 初始加载：#dailyCount 为 10 / 10（已完成，进度条隐藏） | 10 / 10 | 10 / 10 | PASS |
 | 11 | 360x640/daily-fill-initial | 自由刷题模式无可见进度条（#dailyFill 可见宽度为 0） | true | fillWidth=0px | PASS |
 | 12 | 360x640/daily-aria-initial | 初始加载：#dailyTrack 的 aria-valuenow 为 10 | 10 | 10 | PASS |
-| 13 | 360x640/daily-storage-initial | 初始存储为今天 correct=10 且 completedAt 为数字 | true | {"day":"2026-11-28","correct":10,"completedAt":1795831293761} | PASS |
+| 13 | 360x640/daily-storage-initial | 初始存储为今天 correct=10 且 completedAt 为数字 | true | {"day":"2026-11-28","correct":10,"completedAt":1795842866782} | PASS |
 | 14 | 360x640/free-mode-visible-initial | 初始加载：#freeMode 显示「自由刷题」 | true | exists=true, hidden=false, text=今日目标已完成 · 自由刷题 | PASS |
 | 15 | 360x640/legacy-progress-absent | 旧版 #progress 题号文字 / .bar 进度条不存在 | true | #progress=false, .bar=false | PASS |
-| 16 | 360x640/question-nonempty | 题目文字非空（动态加载 selector 后已初始化） | true | 秋分前夜，为了观测方便，叶老师将手表设成了恒星时，但忘记调回来，第二天上课会发生 | PASS |
+| 16 | 360x640/question-nonempty | 题目文字非空（动态加载 selector 后已初始化） | true | 今年 12 月 10 日前半夜将能够看到一次非常壮观的月全食，在全食期间，如果从 | PASS |
 | 17 | 360x640/question-type-text | 题目下方灰色小字显示当前题目类别 | 类别：天象与时间历法 | 类别：天象与时间历法 | PASS |
 | 18 | 360x640/question-type-small-gray | 类别小字：字号 ≤ 14px 且为灰色系 | true | fontSize=12px, color=rgb(138, 147, 178) | PASS |
 | 19 | 360x640/option-count | 选项按钮数量 | 4 | 4 | PASS |
 | 20 | 360x640/option-letters | 选项字母 A B C D | A,B,C,D | A,B,C,D | PASS |
-| 21 | 360x640/option-text-nonempty | 4 个选项文字均非空 | true | ["叶老师半夜去上课","叶老师迟到 1 节课","叶老师迟到 4 节课","叶老师竟然没迟到"] | PASS |
-| 22 | 360x640/state-initial-v3 | 初始 localStorage v3 合法（currentId 在题库、step=0、q/log 为空） | true | currentId=2016-40, step=0, q=0, log=0 | PASS |
+| 21 | 360x640/option-text-nonempty | 4 个选项文字均非空 | true | ["整个地球","半个地球","环状的地球","看不到地球"] | PASS |
+| 22 | 360x640/state-initial-v3 | 初始 localStorage v3 合法（currentId 在题库、step=0、q/log 为空） | true | currentId=2011-13, step=0, q=0, log=0 | PASS |
 | 23 | 360x640/initial-no-h-overflow | 初始界面无横向溢出 | true | scrollWidth=360, innerWidth=360, overflow=0px | PASS |
 | 24 | 360x640/shot-initial-size | 初始截图尺寸 | 360x640 | 360x640 | PASS |
-| 25 | 360x640/feedback-progress | 反馈期间仍停留在当前题（600ms 反馈，未提前切题） | 秋分前夜，为了观测方便，叶老师将手表设成了恒星时，但忘记调回来，第二天上课会发生什么？ | 秋分前夜，为了观测方便，叶老师将手表设成了恒星时，但忘记调回来，第二天上课会发生什么？ | PASS |
-| 26 | 360x640/feedback-correct-marked | 反馈：正确项被标记为绿色（.correct） | [3] | [3] | PASS |
+| 25 | 360x640/feedback-progress | 反馈期间仍停留在当前题（600ms 反馈，未提前切题） | 今年 12 月 10 日前半夜将能够看到一次非常壮观的月全食，在全食期间，如果从月球上看地球会看到什么样的景象？ | 今年 12 月 10 日前半夜将能够看到一次非常壮观的月全食，在全食期间，如果从月球上看地球会看到什么样的景象？ | PASS |
+| 26 | 360x640/feedback-correct-marked | 反馈：正确项被标记为绿色（.correct） | [2] | [2] | PASS |
 | 27 | 360x640/feedback-wrong-marked | 反馈：答对时没有红色标记（.wrong） | [] | [] | PASS |
 | 28 | 360x640/feedback-correct-no-explanation | 答对时不显示解析面板 | true | hidden=true | PASS |
 | 29 | 360x640/shot-feedback-size | 反馈截图尺寸 | 360x640 | 360x640 | PASS |
 | 30 | 360x640/natural-v3-step | 作答后 v3.step = 旧 step + 1 | true | before=0, after=1 | PASS |
-| 31 | 360x640/natural-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2020-15 | PASS |
-| 32 | 360x640/natural-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796090493947} | PASS |
-| 33 | 360x640/natural-v3-log-last | v3.log 最后一条匹配 {id, type, ok, step} | true | {"id":"2016-40","type":"天象与时间历法","ok":true,"step":1} | PASS |
-| 34 | 360x640/after-answer-question-changed | 约 600ms 反馈 + 淡出后切换到 v3.currentId 对应的新题 | true | 2020 年 6 月 21 日是农历五月初一，那一天北京可以看到以下哪个天象？ | PASS |
+| 31 | 360x640/natural-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2016-11 | PASS |
+| 32 | 360x640/natural-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796102066965} | PASS |
+| 33 | 360x640/natural-v3-log-last | v3.log 最后一条匹配 {id, type, ok, step} | true | {"id":"2011-13","type":"天象与时间历法","ok":true,"step":1} | PASS |
+| 34 | 360x640/after-answer-question-changed | 约 600ms 反馈 + 淡出后切换到 v3.currentId 对应的新题 | true | 夏至那天，小明同学在北回归线附近地区观看日出，从日出到太阳完全升到地平线以上大约 | PASS |
 | 35 | 360x640/after-answer-option-count | 换题后选项按钮数量 | 4 | 4 | PASS |
 | 36 | 360x640/after-answer-fade-cleared | 淡入淡出结束（fade class 移除） | true | fade=false | PASS |
 | 37 | 360x640/after-answer-daily-visible | 自由刷题模式下切题后 #daily 仍隐藏、#freeMode 显示 | true | dailyHidden=true, freeModeHidden=false | PASS |
@@ -52,15 +52,15 @@
 | 39 | 360x640/after-answer-daily-fill | 自由刷题模式无可见进度条（#dailyFill 可见宽度为 0） | true | ratio=-1, fillWidth=0px | PASS |
 | 40 | 360x640/question-type-updated | 切题后类别小字同步更新为新题类型 | 类别：天象与时间历法 | 类别：天象与时间历法 | PASS |
 | 41 | 360x640/shot-after-answer-size | 作答后截图尺寸 | 360x640 | 360x640 | PASS |
-| 42 | 360x640/resume-question | 刷新后恢复到同一道题 | 2020 年 6 月 21 日是农历五月初一，那一天北京可以看到以下哪个天象？ | 2020 年 6 月 21 日是农历五月初一，那一天北京可以看到以下哪个天象？ | PASS |
-| 43 | 360x640/resume-state | 刷新后 v3 currentId/step/log 不丢 | true | currentId=2020-15, step=1, log=1 | PASS |
+| 42 | 360x640/resume-question | 刷新后恢复到同一道题 | 夏至那天，小明同学在北回归线附近地区观看日出，从日出到太阳完全升到地平线以上大约需要多长时间？ | 夏至那天，小明同学在北回归线附近地区观看日出，从日出到太阳完全升到地平线以上大约需要多长时间？ | PASS |
+| 43 | 360x640/resume-state | 刷新后 v3 currentId/step/log 不丢 | true | currentId=2016-11, step=1, log=1 | PASS |
 | 44 | 360x640/resume-no-h-overflow | 刷新后无横向溢出 | true | overflow=0px | PASS |
 | 45 | 360x640/resume-option-count | 刷新后选项按钮数量 | 4 | 4 | PASS |
 | 46 | 360x640/resume-daily-count | 刷新续做后 #dailyCount 保持 10 / 10（自由刷题已持久化） | 10 / 10 | 10 / 10 | PASS |
 | 47 | 360x640/resume-daily-visible | 刷新续做后 #daily 仍隐藏、#freeMode 仍显示 | true | dailyHidden=true, freeModeHidden=false | PASS |
 | 48 | 360x640/shot-resume-size | 续做截图尺寸 | 360x640 | 360x640 | PASS |
 | 49 | 360x640/wrong-daily-count | 确定性答错后 #dailyCount 保持 10 / 10（自由刷题不推进） | 10 / 10 | 10 / 10 | PASS |
-| 50 | 360x640/wrong-daily-storage | 确定性答错后存储 correct 仍为 10 | true | {"day":"2026-11-28","correct":10,"completedAt":1795831293761} | PASS |
+| 50 | 360x640/wrong-daily-storage | 确定性答错后存储 correct 仍为 10 | true | {"day":"2026-11-28","correct":10,"completedAt":1795842866782} | PASS |
 | 51 | 360x640/feedback-wrong-case-correct-marked | 确定性选错：正确项标绿 | [2] | [2] | PASS |
 | 52 | 360x640/feedback-wrong-case-selected-marked | 确定性选错：选中项标红 | [0] | [0] | PASS |
 | 53 | 360x640/feedback-wrong-case-green | 确定性选错：正确项边框为绿色系（计算样式） | true | rgba(94, 220, 154, 0.95) | PASS |
@@ -70,13 +70,13 @@
 | 57 | 360x640/explain-bold | 解析中的 **加粗** 渲染为 <strong> | ["C"] | ["C"] | PASS |
 | 58 | 360x640/explain-hint-hidden-initially | 600ms 反馈期间暂不显示“轻触继续” | true | hintHidden=true | PASS |
 | 59 | 360x640/wrong-v3-step | 作答后 v3.step = 旧 step + 1 | true | before=0, after=1 | PASS |
-| 60 | 360x640/wrong-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2016-12 | PASS |
+| 60 | 360x640/wrong-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2011-27 | PASS |
 | 61 | 360x640/wrong-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":1,"box":0,"lastStep":1,"due":0} | PASS |
 | 62 | 360x640/wrong-v3-log-last | v3.log 最后一条匹配 {id, type, ok, step} | true | {"id":"2009-1","type":"天文史、人物与综合常识","ok":false,"step":1} | PASS |
 | 63 | 360x640/explain-hint-visible | 反馈结束后显示“轻触继续”提示 | true | hintHidden=false | PASS |
 | 64 | 360x640/explain-no-auto-advance | 答错后不自动切题，等待用户阅读解析 | true | questionChanged=false | PASS |
 | 65 | 360x640/shot-feedback-wrong-size | 选错解析截图尺寸 | 360x640 | 360x640 | PASS |
-| 66 | 360x640/feedback-wrong-case-next | 轻触继续后进入下一题，v3.currentId 与页面一致 | true | next=2016-12 | PASS |
+| 66 | 360x640/feedback-wrong-case-next | 轻触继续后进入下一题，v3.currentId 与页面一致 | true | next=2011-27 | PASS |
 | 67 | 360x640/explain-hidden-after-next | 切题后解析面板隐藏 | true | hidden=true | PASS |
 | 68 | 360x640/right-daily-count | 自由刷题模式下确定性答对后 #dailyCount 仍为 10 / 10 | 10 / 10 | 10 / 10 | PASS |
 | 69 | 360x640/right-daily-free-mode | 自由刷题模式下继续答对：#daily 隐藏、#freeMode 显示、aria-valuenow 为 goal | true | dailyHidden=true, freeModeHidden=false, aria=10 | PASS |
@@ -86,10 +86,10 @@
 | 73 | 360x640/feedback-right-case-no-explanation | 确定性选对：不显示解析面板 | true | hidden=true | PASS |
 | 74 | 360x640/shot-feedback-correct-size | 选对反馈截图尺寸 | 360x640 | 360x640 | PASS |
 | 75 | 360x640/right-v3-step | 作答后 v3.step = 旧 step + 1 | true | before=0, after=1 | PASS |
-| 76 | 360x640/right-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2017-13 | PASS |
-| 77 | 360x640/right-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796090496360} | PASS |
+| 76 | 360x640/right-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2012-23 | PASS |
+| 77 | 360x640/right-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796102069398} | PASS |
 | 78 | 360x640/right-v3-log-last | v3.log 最后一条匹配 {id, type, ok, step} | true | {"id":"2009-2","type":"天象与时间历法","ok":true,"step":1} | PASS |
-| 79 | 360x640/feedback-right-case-next | 选对反馈结束后进入下一题，v3.currentId 与页面一致 | true | next=2017-13 | PASS |
+| 79 | 360x640/feedback-right-case-next | 选对反馈结束后进入下一题，v3.currentId 与页面一致 | true | next=2012-23 | PASS |
 | 80 | 360x640/long-opt-question | 长题场景定位到目标题 | 下列关于日月食的说法错误的是________？ | 下列关于日月食的说法错误的是________？ | PASS |
 | 81 | 360x640/long-opt-h-overflow | 长题（题干+选项最长）文档无横向溢出 | true | scrollWidth=360, innerWidth=360, overflow=0px | PASS |
 | 82 | 360x640/long-opt-question-wrap | 长题题干发生换行（行数 ≥ 2） | true | lines=2 (byHeight=2, byRange=2) | PASS |
@@ -101,17 +101,17 @@
 | 88 | 360x640/long-stem-h-overflow | 最长题干无横向溢出 | true | overflow=0px | PASS |
 | 89 | 360x640/long-stem-wrap | 最长题干发生换行（行数 ≥ 3） | true | lines=8 | PASS |
 | 90 | 360x640/shot-long-stem-size | 最长题干截图尺寸 | true | 360x640 | PASS |
-| 91 | 360x640/tallest-1-top-reachable | 内容最多题 2017-21 顶部未被裁切（quizTop ≥ 0） | true | quizTop=24.0, scrollHeight=732, innerHeight=640 | PASS |
-| 92 | 360x640/tallest-1-bottom-reachable | 内容最多题 2017-21 滚动到底后末选项可见（可达） | true | maxScroll=92, lastOptionBottom=544.0, innerHeight=640 | PASS |
-| 93 | 360x640/tallest-2-top-reachable | 内容最多题 2017-37 顶部未被裁切（quizTop ≥ 0） | true | quizTop=24.0, scrollHeight=700, innerHeight=640 | PASS |
-| 94 | 360x640/tallest-2-bottom-reachable | 内容最多题 2017-37 滚动到底后末选项可见（可达） | true | maxScroll=60, lastOptionBottom=544.0, innerHeight=640 | PASS |
-| 95 | 360x640/tallest-3-top-reachable | 内容最多题 2019-57 顶部未被裁切（quizTop ≥ 0） | true | quizTop=24.0, scrollHeight=732, innerHeight=640 | PASS |
-| 96 | 360x640/tallest-3-bottom-reachable | 内容最多题 2019-57 滚动到底后末选项可见（可达） | true | maxScroll=92, lastOptionBottom=544.0, innerHeight=640 | PASS |
+| 91 | 360x640/tallest-1-top-reachable | 内容最多题 2017-21 顶部未被裁切（quizTop ≥ 0） | true | quizTop=24.0, scrollHeight=765, innerHeight=640 | PASS |
+| 92 | 360x640/tallest-1-bottom-reachable | 内容最多题 2017-21 滚动到底后末选项可见（可达） | true | maxScroll=125, lastOptionBottom=511.0, innerHeight=640 | PASS |
+| 93 | 360x640/tallest-2-top-reachable | 内容最多题 2017-37 顶部未被裁切（quizTop ≥ 0） | true | quizTop=24.0, scrollHeight=733, innerHeight=640 | PASS |
+| 94 | 360x640/tallest-2-bottom-reachable | 内容最多题 2017-37 滚动到底后末选项可见（可达） | true | maxScroll=93, lastOptionBottom=511.0, innerHeight=640 | PASS |
+| 95 | 360x640/tallest-3-top-reachable | 内容最多题 2019-57 顶部未被裁切（quizTop ≥ 0） | true | quizTop=24.0, scrollHeight=765, innerHeight=640 | PASS |
+| 96 | 360x640/tallest-3-bottom-reachable | 内容最多题 2019-57 滚动到底后末选项可见（可达） | true | maxScroll=125, lastOptionBottom=511.0, innerHeight=640 | PASS |
 | 97 | 360x640/recent-exclude-completed | 连续作答 12 题全部完成并切题 | true | 12/12 | PASS |
 | 98 | 360x640/recent-step | 连续作答后 v3.step 与 log 长度一致（12） | {"step":12,"log":12} | {"step":12,"log":12} | PASS |
 | 99 | 360x640/recent-adjacent-no-repeat | 连续作答的相邻题目不重复 | [] | [] | PASS |
 | 100 | 360x640/recent-10-exclusion | 每道新题都不在之前最近 10 题中（含当前题） | true | 最近 10 题均无重复 | PASS |
-| 101 | 360x640/recent-current-valid | 连续作答后当前题仍是题库中的有效题 | true | currentId=2017-50 | PASS |
+| 101 | 360x640/recent-current-valid | 连续作答后当前题仍是题库中的有效题 | true | currentId=2013-38 | PASS |
 | 102 | 360x640/double-click-different-step | 同步连点两个不同选项只前进 1 题 | 1 | 1 | PASS |
 | 103 | 360x640/double-click-different-log | 同步连点不同选项只记录 1 条作答（第一次点击的题） | 1 | 1 | PASS |
 | 104 | 360x640/double-click-different-current | 同步连点只出一次下一题（currentId 变化） | true | true | PASS |
@@ -122,18 +122,18 @@
 | 109 | 360x640/shot-double-click-size | 防连点截图尺寸 | true | 360x640 | PASS |
 | 110 | 360x640/keyboard-a-feedback | 键盘 A 键选择第 1 项（正确）并显示绿色反馈 | {"correct":[0],"wrong":[]} | {"correct":[0],"wrong":[]} | PASS |
 | 111 | 360x640/keyboard-a-v3-step | 作答后 v3.step = 旧 step + 1 | true | before=0, after=1 | PASS |
-| 112 | 360x640/keyboard-a-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2019-7 | PASS |
-| 113 | 360x640/keyboard-a-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796090512667} | PASS |
+| 112 | 360x640/keyboard-a-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2009-32 | PASS |
+| 113 | 360x640/keyboard-a-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796102085715} | PASS |
 | 114 | 360x640/keyboard-a-v3-log-last | v3.log 最后一条匹配 {id, type, ok, step} | true | {"id":"2009-2","type":"天象与时间历法","ok":true,"step":1} | PASS |
 | 115 | 360x640/keyboard-a-next | 键盘 A 键答对后自动切题 | true | 已切题 | PASS |
 | 116 | 360x640/keyboard-2-feedback | 键盘 2 键选择第 2 项（正确）并显示绿色反馈 | {"correct":[1],"wrong":[]} | {"correct":[1],"wrong":[]} | PASS |
 | 117 | 360x640/keyboard-2-v3-step | 作答后 v3.step = 旧 step + 1 | true | before=0, after=1 | PASS |
-| 118 | 360x640/keyboard-2-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2011-12 | PASS |
-| 119 | 360x640/keyboard-2-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796090513649} | PASS |
+| 118 | 360x640/keyboard-2-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2011-17 | PASS |
+| 119 | 360x640/keyboard-2-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796102086704} | PASS |
 | 120 | 360x640/keyboard-2-v3-log-last | v3.log 最后一条匹配 {id, type, ok, step} | true | {"id":"2009-4","type":"太阳系与月球","ok":true,"step":1} | PASS |
 | 121 | 360x640/keyboard-2-next | 数字键 2 答对后自动切题 | true | 已切题 | PASS |
 | 122 | 360x640/daily-count-before-migration | 本视口多次答对后 #dailyCount 仍为 10 / 10 | 10 / 10 | 10 / 10 | PASS |
-| 123 | 360x640/daily-state-before-migration | 自由刷题状态保持：#daily 隐藏、#freeMode 显示、correct=goal、completedAt 为数字 | true | count=10 / 10, aria=10, daily={"day":"2026-11-28","correct":10,"completedAt":1795831293761} | PASS |
+| 123 | 360x640/daily-state-before-migration | 自由刷题状态保持：#daily 隐藏、#freeMode 显示、correct=goal、completedAt 为数字 | true | count=10 / 10, aria=10, daily={"day":"2026-11-28","correct":10,"completedAt":1795842866782} | PASS |
 | 124 | 360x640/v2-migration-step | v2 迁移后 v3.step = v2.answers.length | 3 | 3 | PASS |
 | 125 | 360x640/v2-migration-currentId | v2 迁移后 v3.currentId = v2.currentId | 2009-3 | 2009-3 | PASS |
 | 126 | 360x640/v2-migration-q | v2 迁移后 v3.q 正确（seen/wrong/box/lastStep/due） | true | 全部匹配 | PASS |
@@ -146,10 +146,10 @@
 | 133 | 360x640/v1-migration-log | v1 迁移后 v3.log 按 v1.answers 顺序与 step 正确 | true | 全部匹配 | PASS |
 | 134 | 360x640/v1-key-preserved | v1 迁移后 astroQuizState.v1 原样保留 | 4072 字节 | 4072 字节 | PASS |
 | 135 | 360x640/v1-migration-question | v1 迁移后展示 order[index] 对应题目 | 除太阳以外，全天最亮的恒星是 | 除太阳以外，全天最亮的恒星是 | PASS |
-| 136 | 360x640/v3-invalid-fallback-state | v3 含题库外 id 时整份判非法并回退为空 v3（step=0、q/log 空、currentId 合法） | true | currentId=2010-32, step=0, q=0, log=0 | PASS |
-| 137 | 360x640/v3-invalid-fallback-question | 回退后页面仍展示有效题目（未显示题库加载失败） | true | 以下哪一天，地球离太阳最近______。 | PASS |
-| 138 | 360x640/v3-invalid-valid-currentid-q-fallback | v3.currentId 合法但 q key / log id 含题库外 id → 判非法并回退为空 v3（页面仍出题） | true | currentId=2014-37, step=0, q=0, log=0 | PASS |
-| 139 | 360x640/v3-invalid-valid-currentid-q-question | 非法 v3（currentId 合法）回退后页面展示有效题目，未显示题库加载失败 | true | 下列哪个城市看到的北极星地平高度最高？ | PASS |
+| 136 | 360x640/v3-invalid-fallback-state | v3 含题库外 id 时整份判非法并回退为空 v3（step=0、q/log 空、currentId 合法） | true | currentId=2012-2, step=0, q=0, log=0 | PASS |
+| 137 | 360x640/v3-invalid-fallback-question | 回退后页面仍展示有效题目（未显示题库加载失败） | true | 2012 年 5 月 21 日早晨，在我国东南沿海地区观测到日环食天象，请问在北 | PASS |
+| 138 | 360x640/v3-invalid-valid-currentid-q-fallback | v3.currentId 合法但 q key / log id 含题库外 id → 判非法并回退为空 v3（页面仍出题） | true | currentId=2014-31, step=0, q=0, log=0 | PASS |
+| 139 | 360x640/v3-invalid-valid-currentid-q-question | 非法 v3（currentId 合法）回退后页面展示有效题目，未显示题库加载失败 | true | 由于地球自转轴指向的周期性变化，春分点会在天赤道上移动，它移动1°大概需要多少年 | PASS |
 | 140 | 360x640/v3-invalid-valid-currentid-v2-migration | v3（currentId 合法、log id 非法）判非法后按合法 v2 迁移到 v3 | true | step/q/log 与 v2 一致 | PASS |
 | 141 | 360x640/v3-invalid-v2-key-preserved | v3 非法时按 v2 迁移后 astroQuizState.v2 原样保留 | 91 字节 | 91 字节 | PASS |
 | 142 | 360x640/v3-invalid-v2-migration-question | v3 非法 → v2 迁移后展示 v2.currentId 对应题目 | 狮子座流星雨每年出现在 | 狮子座流星雨每年出现在 | PASS |
@@ -163,28 +163,28 @@
 | 150 | 412x915/daily-count-initial | 初始加载：#dailyCount 为 10 / 10（已完成，进度条隐藏） | 10 / 10 | 10 / 10 | PASS |
 | 151 | 412x915/daily-fill-initial | 自由刷题模式无可见进度条（#dailyFill 可见宽度为 0） | true | fillWidth=0px | PASS |
 | 152 | 412x915/daily-aria-initial | 初始加载：#dailyTrack 的 aria-valuenow 为 10 | 10 | 10 | PASS |
-| 153 | 412x915/daily-storage-initial | 初始存储为今天 correct=10 且 completedAt 为数字 | true | {"day":"2026-11-28","correct":10,"completedAt":1795831314984} | PASS |
+| 153 | 412x915/daily-storage-initial | 初始存储为今天 correct=10 且 completedAt 为数字 | true | {"day":"2026-11-28","correct":10,"completedAt":1795842888075} | PASS |
 | 154 | 412x915/free-mode-visible-initial | 初始加载：#freeMode 显示「自由刷题」 | true | exists=true, hidden=false, text=今日目标已完成 · 自由刷题 | PASS |
 | 155 | 412x915/legacy-progress-absent | 旧版 #progress 题号文字 / .bar 进度条不存在 | true | #progress=false, .bar=false | PASS |
-| 156 | 412x915/question-nonempty | 题目文字非空（动态加载 selector 后已初始化） | true | 月球的公转周期为 27.3 天，朔望月周期为 29.5 天，月球每天大约晚多长时 | PASS |
+| 156 | 412x915/question-nonempty | 题目文字非空（动态加载 selector 后已初始化） | true | 秋分前夜，为了观测方便，叶老师将手表设成了恒星时，但忘记调回来，第二天上课会发生 | PASS |
 | 157 | 412x915/question-type-text | 题目下方灰色小字显示当前题目类别 | 类别：天象与时间历法 | 类别：天象与时间历法 | PASS |
 | 158 | 412x915/question-type-small-gray | 类别小字：字号 ≤ 14px 且为灰色系 | true | fontSize=13px, color=rgb(138, 147, 178) | PASS |
 | 159 | 412x915/option-count | 选项按钮数量 | 4 | 4 | PASS |
 | 160 | 412x915/option-letters | 选项字母 A B C D | A,B,C,D | A,B,C,D | PASS |
-| 161 | 412x915/option-text-nonempty | 4 个选项文字均非空 | true | ["53 分钟","49 分钟","4 分钟","102 分钟"] | PASS |
-| 162 | 412x915/state-initial-v3 | 初始 localStorage v3 合法（currentId 在题库、step=0、q/log 为空） | true | currentId=2016-39, step=0, q=0, log=0 | PASS |
+| 161 | 412x915/option-text-nonempty | 4 个选项文字均非空 | true | ["叶老师半夜去上课","叶老师迟到 1 节课","叶老师迟到 4 节课","叶老师竟然没迟到"] | PASS |
+| 162 | 412x915/state-initial-v3 | 初始 localStorage v3 合法（currentId 在题库、step=0、q/log 为空） | true | currentId=2016-40, step=0, q=0, log=0 | PASS |
 | 163 | 412x915/initial-no-h-overflow | 初始界面无横向溢出 | true | scrollWidth=412, innerWidth=412, overflow=0px | PASS |
 | 164 | 412x915/shot-initial-size | 初始截图尺寸 | 412x915 | 412x915 | PASS |
-| 165 | 412x915/feedback-progress | 反馈期间仍停留在当前题（600ms 反馈，未提前切题） | 月球的公转周期为 27.3 天，朔望月周期为 29.5 天，月球每天大约晚多长时间升起？ | 月球的公转周期为 27.3 天，朔望月周期为 29.5 天，月球每天大约晚多长时间升起？ | PASS |
-| 166 | 412x915/feedback-correct-marked | 反馈：正确项被标记为绿色（.correct） | [1] | [1] | PASS |
+| 165 | 412x915/feedback-progress | 反馈期间仍停留在当前题（600ms 反馈，未提前切题） | 秋分前夜，为了观测方便，叶老师将手表设成了恒星时，但忘记调回来，第二天上课会发生什么？ | 秋分前夜，为了观测方便，叶老师将手表设成了恒星时，但忘记调回来，第二天上课会发生什么？ | PASS |
+| 166 | 412x915/feedback-correct-marked | 反馈：正确项被标记为绿色（.correct） | [3] | [3] | PASS |
 | 167 | 412x915/feedback-wrong-marked | 反馈：答对时没有红色标记（.wrong） | [] | [] | PASS |
 | 168 | 412x915/feedback-correct-no-explanation | 答对时不显示解析面板 | true | hidden=true | PASS |
 | 169 | 412x915/shot-feedback-size | 反馈截图尺寸 | 412x915 | 412x915 | PASS |
 | 170 | 412x915/natural-v3-step | 作答后 v3.step = 旧 step + 1 | true | before=0, after=1 | PASS |
-| 171 | 412x915/natural-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2010-32 | PASS |
-| 172 | 412x915/natural-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796090515160} | PASS |
-| 173 | 412x915/natural-v3-log-last | v3.log 最后一条匹配 {id, type, ok, step} | true | {"id":"2016-39","type":"天象与时间历法","ok":true,"step":1} | PASS |
-| 174 | 412x915/after-answer-question-changed | 约 600ms 反馈 + 淡出后切换到 v3.currentId 对应的新题 | true | 以下哪一天，地球离太阳最近______。 | PASS |
+| 171 | 412x915/natural-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2018-13 | PASS |
+| 172 | 412x915/natural-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796102088280} | PASS |
+| 173 | 412x915/natural-v3-log-last | v3.log 最后一条匹配 {id, type, ok, step} | true | {"id":"2016-40","type":"天象与时间历法","ok":true,"step":1} | PASS |
+| 174 | 412x915/after-answer-question-changed | 约 600ms 反馈 + 淡出后切换到 v3.currentId 对应的新题 | true | 当我们朝向北方仰望星空时，此时的方向为？ | PASS |
 | 175 | 412x915/after-answer-option-count | 换题后选项按钮数量 | 4 | 4 | PASS |
 | 176 | 412x915/after-answer-fade-cleared | 淡入淡出结束（fade class 移除） | true | fade=false | PASS |
 | 177 | 412x915/after-answer-daily-visible | 自由刷题模式下切题后 #daily 仍隐藏、#freeMode 显示 | true | dailyHidden=true, freeModeHidden=false | PASS |
@@ -192,15 +192,15 @@
 | 179 | 412x915/after-answer-daily-fill | 自由刷题模式无可见进度条（#dailyFill 可见宽度为 0） | true | ratio=-1, fillWidth=0px | PASS |
 | 180 | 412x915/question-type-updated | 切题后类别小字同步更新为新题类型 | 类别：天象与时间历法 | 类别：天象与时间历法 | PASS |
 | 181 | 412x915/shot-after-answer-size | 作答后截图尺寸 | 412x915 | 412x915 | PASS |
-| 182 | 412x915/resume-question | 刷新后恢复到同一道题 | 以下哪一天，地球离太阳最近______。 | 以下哪一天，地球离太阳最近______。 | PASS |
-| 183 | 412x915/resume-state | 刷新后 v3 currentId/step/log 不丢 | true | currentId=2010-32, step=1, log=1 | PASS |
+| 182 | 412x915/resume-question | 刷新后恢复到同一道题 | 当我们朝向北方仰望星空时，此时的方向为？ | 当我们朝向北方仰望星空时，此时的方向为？ | PASS |
+| 183 | 412x915/resume-state | 刷新后 v3 currentId/step/log 不丢 | true | currentId=2018-13, step=1, log=1 | PASS |
 | 184 | 412x915/resume-no-h-overflow | 刷新后无横向溢出 | true | overflow=0px | PASS |
 | 185 | 412x915/resume-option-count | 刷新后选项按钮数量 | 4 | 4 | PASS |
 | 186 | 412x915/resume-daily-count | 刷新续做后 #dailyCount 保持 10 / 10（自由刷题已持久化） | 10 / 10 | 10 / 10 | PASS |
 | 187 | 412x915/resume-daily-visible | 刷新续做后 #daily 仍隐藏、#freeMode 仍显示 | true | dailyHidden=true, freeModeHidden=false | PASS |
 | 188 | 412x915/shot-resume-size | 续做截图尺寸 | 412x915 | 412x915 | PASS |
 | 189 | 412x915/wrong-daily-count | 确定性答错后 #dailyCount 保持 10 / 10（自由刷题不推进） | 10 / 10 | 10 / 10 | PASS |
-| 190 | 412x915/wrong-daily-storage | 确定性答错后存储 correct 仍为 10 | true | {"day":"2026-11-28","correct":10,"completedAt":1795831314984} | PASS |
+| 190 | 412x915/wrong-daily-storage | 确定性答错后存储 correct 仍为 10 | true | {"day":"2026-11-28","correct":10,"completedAt":1795842888075} | PASS |
 | 191 | 412x915/feedback-wrong-case-correct-marked | 确定性选错：正确项标绿 | [2] | [2] | PASS |
 | 192 | 412x915/feedback-wrong-case-selected-marked | 确定性选错：选中项标红 | [0] | [0] | PASS |
 | 193 | 412x915/feedback-wrong-case-green | 确定性选错：正确项边框为绿色系（计算样式） | true | rgba(94, 220, 154, 0.95) | PASS |
@@ -210,13 +210,13 @@
 | 197 | 412x915/explain-bold | 解析中的 **加粗** 渲染为 <strong> | ["C"] | ["C"] | PASS |
 | 198 | 412x915/explain-hint-hidden-initially | 600ms 反馈期间暂不显示“轻触继续” | true | hintHidden=true | PASS |
 | 199 | 412x915/wrong-v3-step | 作答后 v3.step = 旧 step + 1 | true | before=0, after=1 | PASS |
-| 200 | 412x915/wrong-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2020-15 | PASS |
+| 200 | 412x915/wrong-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2011-17 | PASS |
 | 201 | 412x915/wrong-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":1,"box":0,"lastStep":1,"due":0} | PASS |
 | 202 | 412x915/wrong-v3-log-last | v3.log 最后一条匹配 {id, type, ok, step} | true | {"id":"2009-1","type":"天文史、人物与综合常识","ok":false,"step":1} | PASS |
 | 203 | 412x915/explain-hint-visible | 反馈结束后显示“轻触继续”提示 | true | hintHidden=false | PASS |
 | 204 | 412x915/explain-no-auto-advance | 答错后不自动切题，等待用户阅读解析 | true | questionChanged=false | PASS |
 | 205 | 412x915/shot-feedback-wrong-size | 选错解析截图尺寸 | 412x915 | 412x915 | PASS |
-| 206 | 412x915/feedback-wrong-case-next | 轻触继续后进入下一题，v3.currentId 与页面一致 | true | next=2020-15 | PASS |
+| 206 | 412x915/feedback-wrong-case-next | 轻触继续后进入下一题，v3.currentId 与页面一致 | true | next=2011-17 | PASS |
 | 207 | 412x915/explain-hidden-after-next | 切题后解析面板隐藏 | true | hidden=true | PASS |
 | 208 | 412x915/right-daily-count | 自由刷题模式下确定性答对后 #dailyCount 仍为 10 / 10 | 10 / 10 | 10 / 10 | PASS |
 | 209 | 412x915/right-daily-free-mode | 自由刷题模式下继续答对：#daily 隐藏、#freeMode 显示、aria-valuenow 为 goal | true | dailyHidden=true, freeModeHidden=false, aria=10 | PASS |
@@ -226,10 +226,10 @@
 | 213 | 412x915/feedback-right-case-no-explanation | 确定性选对：不显示解析面板 | true | hidden=true | PASS |
 | 214 | 412x915/shot-feedback-correct-size | 选对反馈截图尺寸 | 412x915 | 412x915 | PASS |
 | 215 | 412x915/right-v3-step | 作答后 v3.step = 旧 step + 1 | true | before=0, after=1 | PASS |
-| 216 | 412x915/right-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2014-36 | PASS |
-| 217 | 412x915/right-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796090517660} | PASS |
+| 216 | 412x915/right-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2013-5 | PASS |
+| 217 | 412x915/right-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796102090764} | PASS |
 | 218 | 412x915/right-v3-log-last | v3.log 最后一条匹配 {id, type, ok, step} | true | {"id":"2009-2","type":"天象与时间历法","ok":true,"step":1} | PASS |
-| 219 | 412x915/feedback-right-case-next | 选对反馈结束后进入下一题，v3.currentId 与页面一致 | true | next=2014-36 | PASS |
+| 219 | 412x915/feedback-right-case-next | 选对反馈结束后进入下一题，v3.currentId 与页面一致 | true | next=2013-5 | PASS |
 | 220 | 412x915/long-opt-question | 长题场景定位到目标题 | 下列关于日月食的说法错误的是________？ | 下列关于日月食的说法错误的是________？ | PASS |
 | 221 | 412x915/long-opt-h-overflow | 长题（题干+选项最长）文档无横向溢出 | true | scrollWidth=412, innerWidth=412, overflow=0px | PASS |
 | 222 | 412x915/long-opt-question-wrap | 长题题干发生换行（行数 ≥ 2） | true | lines=2 (byHeight=2, byRange=2) | PASS |
@@ -241,17 +241,17 @@
 | 228 | 412x915/long-stem-h-overflow | 最长题干无横向溢出 | true | overflow=0px | PASS |
 | 229 | 412x915/long-stem-wrap | 最长题干发生换行（行数 ≥ 3） | true | lines=7 | PASS |
 | 230 | 412x915/shot-long-stem-size | 最长题干截图尺寸 | true | 412x915 | PASS |
-| 231 | 412x915/tallest-1-top-reachable | 内容最多题 2017-21 顶部未被裁切（quizTop ≥ 0） | true | quizTop=106.3, scrollHeight=915, innerHeight=915 | PASS |
-| 232 | 412x915/tallest-1-bottom-reachable | 内容最多题 2017-21 滚动到底后末选项可见（可达） | true | maxScroll=0, lastOptionBottom=736.7, innerHeight=915 | PASS |
-| 233 | 412x915/tallest-2-top-reachable | 内容最多题 2017-37 顶部未被裁切（quizTop ≥ 0） | true | quizTop=123.9, scrollHeight=915, innerHeight=915 | PASS |
-| 234 | 412x915/tallest-2-bottom-reachable | 内容最多题 2017-37 滚动到底后末选项可见（可达） | true | maxScroll=0, lastOptionBottom=719.1, innerHeight=915 | PASS |
-| 235 | 412x915/tallest-3-top-reachable | 内容最多题 2019-57 顶部未被裁切（quizTop ≥ 0） | true | quizTop=106.3, scrollHeight=915, innerHeight=915 | PASS |
-| 236 | 412x915/tallest-3-bottom-reachable | 内容最多题 2019-57 滚动到底后末选项可见（可达） | true | maxScroll=0, lastOptionBottom=736.7, innerHeight=915 | PASS |
+| 231 | 412x915/tallest-1-top-reachable | 内容最多题 2017-21 顶部未被裁切（quizTop ≥ 0） | true | quizTop=24.0, scrollHeight=915, innerHeight=915 | PASS |
+| 232 | 412x915/tallest-1-bottom-reachable | 内容最多题 2017-21 滚动到底后末选项可见（可达） | true | maxScroll=0, lastOptionBottom=654.3, innerHeight=915 | PASS |
+| 233 | 412x915/tallest-2-top-reachable | 内容最多题 2017-37 顶部未被裁切（quizTop ≥ 0） | true | quizTop=24.0, scrollHeight=915, innerHeight=915 | PASS |
+| 234 | 412x915/tallest-2-bottom-reachable | 内容最多题 2017-37 滚动到底后末选项可见（可达） | true | maxScroll=0, lastOptionBottom=619.1, innerHeight=915 | PASS |
+| 235 | 412x915/tallest-3-top-reachable | 内容最多题 2019-57 顶部未被裁切（quizTop ≥ 0） | true | quizTop=24.0, scrollHeight=915, innerHeight=915 | PASS |
+| 236 | 412x915/tallest-3-bottom-reachable | 内容最多题 2019-57 滚动到底后末选项可见（可达） | true | maxScroll=0, lastOptionBottom=654.3, innerHeight=915 | PASS |
 | 237 | 412x915/recent-exclude-completed | 连续作答 12 题全部完成并切题 | true | 12/12 | PASS |
 | 238 | 412x915/recent-step | 连续作答后 v3.step 与 log 长度一致（12） | {"step":12,"log":12} | {"step":12,"log":12} | PASS |
 | 239 | 412x915/recent-adjacent-no-repeat | 连续作答的相邻题目不重复 | [] | [] | PASS |
 | 240 | 412x915/recent-10-exclusion | 每道新题都不在之前最近 10 题中（含当前题） | true | 最近 10 题均无重复 | PASS |
-| 241 | 412x915/recent-current-valid | 连续作答后当前题仍是题库中的有效题 | true | currentId=2014-40 | PASS |
+| 241 | 412x915/recent-current-valid | 连续作答后当前题仍是题库中的有效题 | true | currentId=2016-37 | PASS |
 | 242 | 412x915/double-click-different-step | 同步连点两个不同选项只前进 1 题 | 1 | 1 | PASS |
 | 243 | 412x915/double-click-different-log | 同步连点不同选项只记录 1 条作答（第一次点击的题） | 1 | 1 | PASS |
 | 244 | 412x915/double-click-different-current | 同步连点只出一次下一题（currentId 变化） | true | true | PASS |
@@ -262,18 +262,18 @@
 | 249 | 412x915/shot-double-click-size | 防连点截图尺寸 | true | 412x915 | PASS |
 | 250 | 412x915/keyboard-a-feedback | 键盘 A 键选择第 1 项（正确）并显示绿色反馈 | {"correct":[0],"wrong":[]} | {"correct":[0],"wrong":[]} | PASS |
 | 251 | 412x915/keyboard-a-v3-step | 作答后 v3.step = 旧 step + 1 | true | before=0, after=1 | PASS |
-| 252 | 412x915/keyboard-a-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2012-27 | PASS |
-| 253 | 412x915/keyboard-a-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796090534050} | PASS |
+| 252 | 412x915/keyboard-a-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2011-5 | PASS |
+| 253 | 412x915/keyboard-a-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796102107142} | PASS |
 | 254 | 412x915/keyboard-a-v3-log-last | v3.log 最后一条匹配 {id, type, ok, step} | true | {"id":"2009-2","type":"天象与时间历法","ok":true,"step":1} | PASS |
 | 255 | 412x915/keyboard-a-next | 键盘 A 键答对后自动切题 | true | 已切题 | PASS |
 | 256 | 412x915/keyboard-2-feedback | 键盘 2 键选择第 2 项（正确）并显示绿色反馈 | {"correct":[1],"wrong":[]} | {"correct":[1],"wrong":[]} | PASS |
 | 257 | 412x915/keyboard-2-v3-step | 作答后 v3.step = 旧 step + 1 | true | before=0, after=1 | PASS |
-| 258 | 412x915/keyboard-2-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2010-11 | PASS |
-| 259 | 412x915/keyboard-2-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796090535029} | PASS |
+| 258 | 412x915/keyboard-2-v3-next-saved | 作答后 v3.currentId 变化且为题库中的下一题（反馈期间已落盘） | true | currentId=2012-14 | PASS |
+| 259 | 412x915/keyboard-2-v3-record | v3.q[oldId] 正确（seen/wrong/box 0-5/lastStep==step/due 数字） | true | {"seen":1,"wrong":0,"box":2,"lastStep":1,"due":1796102108137} | PASS |
 | 260 | 412x915/keyboard-2-v3-log-last | v3.log 最后一条匹配 {id, type, ok, step} | true | {"id":"2009-4","type":"太阳系与月球","ok":true,"step":1} | PASS |
 | 261 | 412x915/keyboard-2-next | 数字键 2 答对后自动切题 | true | 已切题 | PASS |
 | 262 | 412x915/daily-count-before-migration | 本视口多次答对后 #dailyCount 仍为 10 / 10 | 10 / 10 | 10 / 10 | PASS |
-| 263 | 412x915/daily-state-before-migration | 自由刷题状态保持：#daily 隐藏、#freeMode 显示、correct=goal、completedAt 为数字 | true | count=10 / 10, aria=10, daily={"day":"2026-11-28","correct":10,"completedAt":1795831314984} | PASS |
+| 263 | 412x915/daily-state-before-migration | 自由刷题状态保持：#daily 隐藏、#freeMode 显示、correct=goal、completedAt 为数字 | true | count=10 / 10, aria=10, daily={"day":"2026-11-28","correct":10,"completedAt":1795842888075} | PASS |
 | 264 | 412x915/v2-migration-step | v2 迁移后 v3.step = v2.answers.length | 3 | 3 | PASS |
 | 265 | 412x915/v2-migration-currentId | v2 迁移后 v3.currentId = v2.currentId | 2009-3 | 2009-3 | PASS |
 | 266 | 412x915/v2-migration-q | v2 迁移后 v3.q 正确（seen/wrong/box/lastStep/due） | true | 全部匹配 | PASS |
@@ -286,10 +286,10 @@
 | 273 | 412x915/v1-migration-log | v1 迁移后 v3.log 按 v1.answers 顺序与 step 正确 | true | 全部匹配 | PASS |
 | 274 | 412x915/v1-key-preserved | v1 迁移后 astroQuizState.v1 原样保留 | 4072 字节 | 4072 字节 | PASS |
 | 275 | 412x915/v1-migration-question | v1 迁移后展示 order[index] 对应题目 | 除太阳以外，全天最亮的恒星是 | 除太阳以外，全天最亮的恒星是 | PASS |
-| 276 | 412x915/v3-invalid-fallback-state | v3 含题库外 id 时整份判非法并回退为空 v3（step=0、q/log 空、currentId 合法） | true | currentId=2011-36, step=0, q=0, log=0 | PASS |
-| 277 | 412x915/v3-invalid-fallback-question | 回退后页面仍展示有效题目（未显示题库加载失败） | true | 2011 年在中国境内可以观测到____次月食和____次日食？ | PASS |
-| 278 | 412x915/v3-invalid-valid-currentid-q-fallback | v3.currentId 合法但 q key / log id 含题库外 id → 判非法并回退为空 v3（页面仍出题） | true | currentId=2013-13, step=0, q=0, log=0 | PASS |
-| 279 | 412x915/v3-invalid-valid-currentid-q-question | 非法 v3（currentId 合法）回退后页面展示有效题目，未显示题库加载失败 | true | 下列哪个季节地球距离太阳最远？ | PASS |
+| 276 | 412x915/v3-invalid-fallback-state | v3 含题库外 id 时整份判非法并回退为空 v3（step=0、q/log 空、currentId 合法） | true | currentId=2019-52, step=0, q=0, log=0 | PASS |
+| 277 | 412x915/v3-invalid-fallback-question | 回退后页面仍展示有效题目（未显示题库加载失败） | true | 如果地球的自转变得与现在相反，那么恒星日与平太阳日之间会有什么样的关系？ | PASS |
+| 278 | 412x915/v3-invalid-valid-currentid-q-fallback | v3.currentId 合法但 q key / log id 含题库外 id → 判非法并回退为空 v3（页面仍出题） | true | currentId=2020-33, step=0, q=0, log=0 | PASS |
+| 279 | 412x915/v3-invalid-valid-currentid-q-question | 非法 v3（currentId 合法）回退后页面展示有效题目，未显示题库加载失败 | true | 关于流星雨，下列说法正确的是？ | PASS |
 | 280 | 412x915/v3-invalid-valid-currentid-v2-migration | v3（currentId 合法、log id 非法）判非法后按合法 v2 迁移到 v3 | true | step/q/log 与 v2 一致 | PASS |
 | 281 | 412x915/v3-invalid-v2-key-preserved | v3 非法时按 v2 迁移后 astroQuizState.v2 原样保留 | 91 字节 | 91 字节 | PASS |
 | 282 | 412x915/v3-invalid-v2-migration-question | v3 非法 → v2 迁移后展示 v2.currentId 对应题目 | 狮子座流星雨每年出现在 | 狮子座流星雨每年出现在 | PASS |
@@ -300,7 +300,7 @@
 | 287 | cold-start/completed | 空状态连续作答 16 题全部完成并切题 | 16 | 16 | PASS |
 | 288 | cold-start/type-sequence | 冷启动类型序列 = 活跃类型按 TYPE_ORDER 每类 2 题轮转（16 题，无到期复习时） | ["天象与时间历法","天象与时间历法","恒星与星座","恒星与星座","太阳系与月球","太阳系与月球","天文观测与望远镜","天文观测与望远镜","天文史、人物与综合常识","天文史、人物与综合常识","航天与空间探测","航天与空间探测","星系与宇宙","星系与宇宙","天象与时间历法","天象与时间历法"] | ["天象与时间历法","天象与时间历法","恒星与星座","恒星与星座","太阳系与月球","太阳系与月球","天文观测与望远镜","天文观测与望远镜","天文史、人物与综合常识","天文史、人物与综合常识","航天与空间探测","航天与空间探测","星系与宇宙","星系与宇宙","天象与时间历法","天象与时间历法"] | PASS |
 | 289 | cold-start/step | 冷启动 16 题后 v3.step | 16 | 16 | PASS |
-| 290 | cold-start/daily-progress | 16 题全对后处于自由刷题（#daily 隐藏、#freeMode 显示），计数保持 goal / goal | true | count=10 / 10, hidden=true, freeHidden=false, aria=10, daily={"day":"2026-11-28","correct":10,"completedAt":1795831336368} | PASS |
+| 290 | cold-start/daily-progress | 16 题全对后处于自由刷题（#daily 隐藏、#freeMode 显示），计数保持 goal / goal | true | count=10 / 10, hidden=true, freeHidden=false, aria=10, daily={"day":"2026-11-28","correct":10,"completedAt":1795842909455} | PASS |
 | 291 | cold-start/no-errors | 冷启动过程无 console error / warning / pageerror | true | 0 条 | PASS |
 | 292 | daily-goal/initial-daily-visible | 全新上下文：#daily 可见、#dailyCount 为 0 / 10、#dailyFill 宽度 0、#freeMode 隐藏 | true | visible=true, count=0 / 10, fill=0px, aria=0, freeHidden=true | PASS |
 | 293 | daily-goal/initial-daily-goal | AstroDaily.DAILY_GOAL 为 10 | 10 | 10 | PASS |
@@ -357,7 +357,7 @@
 | 344 | daily-goal/pre-complete-storage | 最后一题前存储 correct=9、completedAt=null | true | {"day":"2026-11-28","correct":9,"completedAt":null} | PASS |
 | 345 | daily-goal/complete-vibrate | 答对第 10 题时调用 navigator.vibrate，参数恰好 [200]（一次） | [200] | [200] | PASS |
 | 346 | daily-goal/complete-vibrate-timing | 点击后立即记录到震动（≤500ms；避免慢机器把 Playwright 外部计时误判为失败） | true | elapsed=49ms | PASS |
-| 347 | daily-goal/complete-storage | 完成后存储 correct=10 且 completedAt 为数字 | true | {"day":"2026-11-28","correct":10,"completedAt":1795831362525} | PASS |
+| 347 | daily-goal/complete-storage | 完成后存储 correct=10 且 completedAt 为数字 | true | {"day":"2026-11-28","correct":10,"completedAt":1795842935580} | PASS |
 | 348 | daily-goal/complete-count | 完成瞬间 #dailyCount 为 10 / 10 | 10 / 10 | 10 / 10 | PASS |
 | 349 | daily-goal/complete-aria | 完成瞬间 #dailyTrack 的 aria-valuenow 为 10 | 10 | 10 | PASS |
 | 350 | daily-goal/celebration-visible | 完成后约 450ms 显示 #celebrate（hidden=false，class 含 show，淡入后 opacity≥0.9） | true | shown=true, hidden=false, show=true, opacity=1 | PASS |
@@ -369,19 +369,19 @@
 | 356 | daily-goal/free-mode-entered | 约 450+1600+250ms + 切题后进入自由刷题（#daily.hidden 且 #freeMode 显示） | true | 已进入自由刷题 | PASS |
 | 357 | daily-goal/free-mode-text | #freeMode 文本包含「自由刷题」且 #daily 隐藏 | true | text=今日目标已完成 · 自由刷题, dailyHidden=true | PASS |
 | 358 | daily-goal/celebration-hidden-after-free | 进入自由刷题后 #celebrate 已隐藏、彩带已清空 | true | hidden=true, confetti=0 | PASS |
-| 359 | daily-goal/free-mode-question | 自由刷题页面题目等于 v3.currentId 对应题干 | true | currentId=2013-20 | PASS |
+| 359 | daily-goal/free-mode-question | 自由刷题页面题目等于 v3.currentId 对应题干 | true | currentId=2012-17 | PASS |
 | 360 | daily-goal/shot-free-mode-size | 自由刷题截图尺寸 | 360x640 | 360x640 | PASS |
 | 361 | daily-goal/free-mode-persist-before-answer | 注入 v3 刷新后仍处于自由刷题（#daily 隐藏、#freeMode 显示） | true | dailyHidden=true, freeModeHidden=false | PASS |
 | 362 | daily-goal/free-mode-vibration-record-persists | 刷新后震动记录仍为 [200]（辅助记录用于验证不再新增） | [200] | [200] | PASS |
 | 363 | daily-goal/free-answer-next | 自由刷题继续答对后正常切题 | true | 已切题 | PASS |
 | 364 | daily-goal/free-answer-no-celebration | 自由刷题继续答对不再显示庆祝特效 | true | hidden=true, show=false | PASS |
 | 365 | daily-goal/free-answer-no-vibrate | 自由刷题继续答对不再震动（__vibrations 仍只有 [200]） | [200] | [200] | PASS |
-| 366 | daily-goal/free-answer-daily-unchanged | 自由刷题继续答对不推进每日计数：correct 仍 10、completedAt 不变 | true | daily={"day":"2026-11-28","correct":10,"completedAt":1795831362525}, completedBefore=1795831362525 | PASS |
+| 366 | daily-goal/free-answer-daily-unchanged | 自由刷题继续答对不推进每日计数：correct 仍 10、completedAt 不变 | true | daily={"day":"2026-11-28","correct":10,"completedAt":1795842935580}, completedBefore=1795842935580 | PASS |
 | 367 | daily-goal/free-answer-daily-hidden | 自由刷题继续答对后 #daily 仍隐藏、#freeMode 仍显示 | true | dailyHidden=true, freeModeHidden=false | PASS |
 | 368 | daily-goal/free-persist-daily-hidden | 刷新后 #daily 仍隐藏 | true | dailyHidden=true | PASS |
 | 369 | daily-goal/free-persist-free-visible | 刷新后 #freeMode 仍显示「自由刷题」 | true | hidden=false, text=今日目标已完成 · 自由刷题 | PASS |
 | 370 | daily-goal/free-persist-no-celebration | 刷新后无庆祝特效、彩带为空 | true | hidden=true, confetti=0 | PASS |
-| 371 | daily-goal/free-persist-storage | 刷新后存储仍为今天 correct=10、completedAt 不变 | true | daily={"day":"2026-11-28","correct":10,"completedAt":1795831362525} | PASS |
+| 371 | daily-goal/free-persist-storage | 刷新后存储仍为今天 correct=10、completedAt 不变 | true | daily={"day":"2026-11-28","correct":10,"completedAt":1795842935580} | PASS |
 | 372 | daily-goal/cross-day-count | 跨天（昨天 10 / 10）刷新后计数重置为 0 / 10 | 0 / 10 | 0 / 10 | PASS |
 | 373 | daily-goal/cross-day-progress-visible | 跨天重置后进度条重新可见（#freeMode 隐藏） | true | dailyHidden=false, freeModeHidden=true | PASS |
 | 374 | daily-goal/cross-day-storage | 跨天重置后存储 day 等于今天 | true | today=2026-11-28, daily={"day":"2026-11-28","correct":0,"completedAt":null} | PASS |
@@ -464,50 +464,75 @@
 | 451 | stats/updated-overall | 新答对 1 题后答对 6 / 8 题 | 答对 6 / 8 题 | 答对 6 / 8 题 | PASS |
 | 452 | stats/updated-practice-source | 自由刷题来源更新为 71% / 答对 5 / 7 题 | 71%\|答对 5 / 7 题 | 71%\|答对 5 / 7 题 | PASS |
 | 453 | stats/no-console-errors | 学习统计流程无 console error / warning / pageerror / 请求失败 | true | 0 条 | PASS |
-| 454 | vibration/native-bridge-called | 有原生桥时：window.AstroNativeVibrate.vibrate(200) 恰好调用一次 | [200] | [200] | PASS |
-| 455 | vibration/native-bridge-priority | 有原生桥时：不再回退调用 navigator.vibrate | [] | [] | PASS |
-| 456 | vibration/native-bridge-daily-completed | 原生桥调用路径同时完成每日目标（存储 correct=goal、completedAt 数字） | true | {"day":"2026-11-28","correct":10,"completedAt":1795831382225} | PASS |
-| 457 | vibration/native-bridge-attempted | 原生桥抛异常时：先尝试原生桥（记录到 200） | [200] | [200] | PASS |
-| 458 | vibration/native-bridge-fallback-web | 原生桥抛异常时：回退 navigator.vibrate(200) | [200] | [200] | PASS |
-| 459 | vibration/native-bridge-fallback-completes | 原生桥异常不阻断完成流程（每日目标仍完成） | true | {"day":"2026-11-28","correct":10,"completedAt":1795831382691} | PASS |
-| 460 | vibration/web-fallback-native-absent | 无原生桥时：不调用原生桥（记录为空） | [] | [] | PASS |
-| 461 | vibration/web-fallback-called | 无原生桥时：回退 navigator.vibrate(200) | [200] | [200] | PASS |
-| 462 | vibration/no-console-errors | 三种震动路径均无 console error / warning / pageerror | true | 0 条 | PASS |
-| 463 | daily-midnight/foreground-before-midnight-free-mode | 跨午夜前：当天已完成，#daily 隐藏、#freeMode 显示 | true | dailyHidden=true, freeModeHidden=false | PASS |
-| 464 | daily-midnight/foreground-midnight-reset | 前台跨过本地 00:00 后自动重置为第二天 0 / 10 并重新显示进度条 | true | count=0 / 10, dailyHidden=false, freeModeHidden=true, daily={"day":"2026-11-20","correct":0,"completedAt":null}, today=2026-11-20 | PASS |
-| 465 | daily-midnight/celebration-across-midnight-visible | 答对最后一题（完成每日目标）后显示庆祝特效（跨午夜前） | true | hidden=false, show=true | PASS |
-| 466 | daily-midnight/celebration-across-midnight-reset | 特效期间跨过 00:00：特效结束后显示第二天 0 / 10（不再停留在昨天自由刷题） | true | count=0 / 10, dailyHidden=false, freeModeHidden=true, overlayHidden=true, daily={"day":"2026-11-20","correct":0,"completedAt":null}, today=2026-11-20 | PASS |
-| 467 | daily-midnight/no-console-errors | 跨午夜流程无 console error / warning / pageerror | true | 0 条 | PASS |
+| 454 | swipe-history/hint-absent-without-history | 没有作答历史时 #swipeHint 隐藏 | true | hint= | PASS |
+| 455 | swipe-history/no-history-swipe-noop | 没有历史时右滑不改变当前题 | true | questionChanged=false, review=false | PASS |
+| 456 | swipe-history/history-length | 答完两道题后历史记录长度为 2 | 2 | 2 | PASS |
+| 457 | swipe-history/hint-visible-live | 有历史且在当前题时显示「右滑查看上一题」 | true | hint=右滑查看上一题, review=false | PASS |
+| 458 | swipe-history/follow-finger | 拖动过程中当前页与目标页一起跟随手指产生 translateX 位移（当前页为真实 #quiz，目标页为单个 .swipe-page） | true | transforms={"real":"translateX(50px)","peers":["translateX(-262px)"],"gap":0,"pageCount":1,"realTop":24,"peerTop":24,"realTextTop":73,"peerTextTop":73} | PASS |
+| 459 | swipe-history/no-gap | 拖动时当前页与目标页边缘贴合，两页之间没有空白 | true | gap=0px | PASS |
+| 460 | swipe-history/vertical-aligned-drag | 拖动时当前页与目标页的整页 top、题目文字 top 一致（文字不会上下跳） | true | top=24/24, textTop=73/73 | PASS |
+| 461 | swipe-history/slide-animation | 松手后当前页与目标页同时播放滑出/滑入翻页动画（swipe-real-animate / swipe-page-animate + 非空 transform） | true | {"realAnimating":true,"realTransform":"translateX(312px)","peerCount":1,"peerAnimating":true,"peerTransform":"translateX(0px)"} | PASS |
+| 462 | swipe-history/back-to-last | 右滑回到上一题（最近答过的第 2 题） | true | question=下列哪个季节地球距离太阳最远？, review=true | PASS |
+| 463 | swipe-history/review-correct-ui | 回看答对题：正确项标绿、无错误项、解析展开、提示「右滑上一题 · 左滑返回」 | true | correct=1, wrong=0, explainHidden=false, hint=右滑上一题 · 左滑返回 | PASS |
+| 464 | swipe-history/vertical-no-jump | 滑动前后整页 top 与题目文字 top 不变（不会因目标题高度不同而上下跳） | true | quizTop=24→24, questionTop=73→73 | PASS |
+| 465 | swipe-history/review-no-state-change | 回看时不修改当前题 v3 与每日目标 | true | v3=2019-16, daily=1 | PASS |
+| 466 | swipe-history/no-snap-transition | 第二次拖动复用的目标页没有残留 transition，目标页即时跟手（不会像被“对齐”一样滞后） | true | {"hasTransitionClass":false,"transitionProperty":"opacity","transform":"translateX(-232px)"} | PASS |
+| 467 | swipe-history/back-to-older | 再次右滑回到更早的第 1 题 | true | question=每年都有数十场流星雨光临地球，其中 8 月中旬出现的规模较大, review=true | PASS |
+| 468 | swipe-history/review-wrong-ui | 回看答错题：正确项绿色 + 当时选中项红色 + 解析展开 | true | correct=1, wrong=1, explainHidden=false | PASS |
+| 469 | swipe-history/oldest-swipe-noop | 已在最旧一条历史时继续右滑不改变界面 | true | question=每年都有数十场流星雨光临地球，其中 8 月中旬出现的规模较大, review=true | PASS |
+| 470 | swipe-history/forward-one | 回看状态左滑回到下一条历史（第 2 题） | true | question=下列哪个季节地球距离太阳最远？, review=true | PASS |
+| 471 | swipe-history/forward-to-live | 最末一条历史左滑回到当前实时题 | true | question=以下哪两个星座彼此相邻？, review=false, hint=右滑查看上一题 | PASS |
+| 472 | swipe-history/live-left-swipe-noop | 当前实时题左滑不改变界面 | true | questionChanged=false | PASS |
+| 473 | swipe-history/lower-half-swipe | 屏幕下半部分空白区域右滑也能回看上一题（不再只限 #quiz 上半部分） | true | y=540, review=true, question=下列哪个季节地球距离太阳最远？ | PASS |
+| 474 | swipe-history/history-persisted | 刷新后历史记录仍为 2 条，提示仍显示 | true | history=2, hint=右滑查看上一题 | PASS |
+| 475 | swipe-history/reload-swipe-review | 刷新后右滑仍可回看上一题并显示解析 | true | question=下列哪个季节地球距离太阳最远？, review=true | PASS |
+| 476 | swipe-history/no-vibration | 右滑回看过程不触发震动（不会误判为答题完成） | [] | [] | PASS |
+| 477 | swipe-history/no-console-errors | 右滑回看流程无 console error / warning / pageerror / 请求失败 | true | 0 条 | PASS |
+| 478 | vibration/native-bridge-called | 有原生桥时：window.AstroNativeVibrate.vibrate(200) 恰好调用一次 | [200] | [200] | PASS |
+| 479 | vibration/native-bridge-priority | 有原生桥时：不再回退调用 navigator.vibrate | [] | [] | PASS |
+| 480 | vibration/native-bridge-daily-completed | 原生桥调用路径同时完成每日目标（存储 correct=goal、completedAt 数字） | true | {"day":"2026-11-28","correct":10,"completedAt":1795842966127} | PASS |
+| 481 | vibration/native-bridge-attempted | 原生桥抛异常时：先尝试原生桥（记录到 200） | [200] | [200] | PASS |
+| 482 | vibration/native-bridge-fallback-web | 原生桥抛异常时：回退 navigator.vibrate(200) | [200] | [200] | PASS |
+| 483 | vibration/native-bridge-fallback-completes | 原生桥异常不阻断完成流程（每日目标仍完成） | true | {"day":"2026-11-28","correct":10,"completedAt":1795842966577} | PASS |
+| 484 | vibration/web-fallback-native-absent | 无原生桥时：不调用原生桥（记录为空） | [] | [] | PASS |
+| 485 | vibration/web-fallback-called | 无原生桥时：回退 navigator.vibrate(200) | [200] | [200] | PASS |
+| 486 | vibration/no-console-errors | 三种震动路径均无 console error / warning / pageerror | true | 0 条 | PASS |
+| 487 | daily-midnight/foreground-before-midnight-free-mode | 跨午夜前：当天已完成，#daily 隐藏、#freeMode 显示 | true | dailyHidden=true, freeModeHidden=false | PASS |
+| 488 | daily-midnight/foreground-midnight-reset | 前台跨过本地 00:00 后自动重置为第二天 0 / 10 并重新显示进度条 | true | count=0 / 10, dailyHidden=false, freeModeHidden=true, daily={"day":"2026-11-20","correct":0,"completedAt":null}, today=2026-11-20 | PASS |
+| 489 | daily-midnight/celebration-across-midnight-visible | 答对最后一题（完成每日目标）后显示庆祝特效（跨午夜前） | true | hidden=false, show=true | PASS |
+| 490 | daily-midnight/celebration-across-midnight-reset | 特效期间跨过 00:00：特效结束后显示第二天 0 / 10（不再停留在昨天自由刷题） | true | count=0 / 10, dailyHidden=false, freeModeHidden=true, overlayHidden=true, daily={"day":"2026-11-20","correct":0,"completedAt":null}, today=2026-11-20 | PASS |
+| 491 | daily-midnight/no-console-errors | 跨午夜流程无 console error / warning / pageerror | true | 0 条 | PASS |
 
 ## 截图
 
 | 文件 | 视口 | 尺寸 | 大小 |
 |---|---|---|---|
-| 360x640-initial.png | 360x640 | 360×640 | 122.4 KiB |
-| 360x640-feedback.png | 360x640 | 360×640 | 121.5 KiB |
-| 360x640-after-answer.png | 360x640 | 360×640 | 110.7 KiB |
-| 360x640-resume.png | 360x640 | 360×640 | 110.7 KiB |
-| 360x640-feedback-wrong.png | 360x640 | 360×640 | 126.9 KiB |
-| 360x640-feedback-correct.png | 360x640 | 360×640 | 105.0 KiB |
-| 360x640-long-question.png | 360x640 | 360×640 | 128.3 KiB |
-| 360x640-long-stem.png | 360x640 | 360×640 | 143.0 KiB |
-| 360x640-double-click.png | 360x640 | 360×640 | 130.7 KiB |
-| 412x915-initial.png | 412x915 | 412×915 | 164.8 KiB |
-| 412x915-feedback.png | 412x915 | 412×915 | 163.7 KiB |
-| 412x915-after-answer.png | 412x915 | 412×915 | 152.1 KiB |
-| 412x915-resume.png | 412x915 | 412×915 | 152.1 KiB |
-| 412x915-feedback-wrong.png | 412x915 | 412×915 | 180.3 KiB |
-| 412x915-feedback-correct.png | 412x915 | 412×915 | 151.7 KiB |
-| 412x915-long-question.png | 412x915 | 412×915 | 178.7 KiB |
-| 412x915-long-stem.png | 412x915 | 412×915 | 197.3 KiB |
-| 412x915-double-click.png | 412x915 | 412×915 | 173.9 KiB |
-| daily-goal-celebration.png | 360x640 | 360×640 | 120.0 KiB |
-| daily-goal-free-mode.png | 360x640 | 360×640 | 113.4 KiB |
-| mock-select.png | 360x640 | 360×640 | 125.8 KiB |
-| mock-exam.png | 360x640 | 360×640 | 119.3 KiB |
-| mock-result.png | 360x640 | 360×640 | 148.3 KiB |
+| 360x640-initial.png | 360x640 | 360×640 | 122.9 KiB |
+| 360x640-feedback.png | 360x640 | 360×640 | 122.0 KiB |
+| 360x640-after-answer.png | 360x640 | 360×640 | 119.6 KiB |
+| 360x640-resume.png | 360x640 | 360×640 | 119.6 KiB |
+| 360x640-feedback-wrong.png | 360x640 | 360×640 | 127.3 KiB |
+| 360x640-feedback-correct.png | 360x640 | 360×640 | 104.7 KiB |
+| 360x640-long-question.png | 360x640 | 360×640 | 129.4 KiB |
+| 360x640-long-stem.png | 360x640 | 360×640 | 143.6 KiB |
+| 360x640-double-click.png | 360x640 | 360×640 | 132.0 KiB |
+| 412x915-initial.png | 412x915 | 412×915 | 172.5 KiB |
+| 412x915-feedback.png | 412x915 | 412×915 | 171.4 KiB |
+| 412x915-after-answer.png | 412x915 | 412×915 | 161.3 KiB |
+| 412x915-resume.png | 412x915 | 412×915 | 161.3 KiB |
+| 412x915-feedback-wrong.png | 412x915 | 412×915 | 180.8 KiB |
+| 412x915-feedback-correct.png | 412x915 | 412×915 | 152.9 KiB |
+| 412x915-long-question.png | 412x915 | 412×915 | 180.8 KiB |
+| 412x915-long-stem.png | 412x915 | 412×915 | 198.9 KiB |
+| 412x915-double-click.png | 412x915 | 412×915 | 159.2 KiB |
+| daily-goal-celebration.png | 360x640 | 360×640 | 121.0 KiB |
+| daily-goal-free-mode.png | 360x640 | 360×640 | 110.9 KiB |
+| mock-select.png | 360x640 | 360×640 | 126.1 KiB |
+| mock-exam.png | 360x640 | 360×640 | 119.7 KiB |
+| mock-result.png | 360x640 | 360×640 | 149.0 KiB |
 | mock-sidebar.png | 360x640 | 360×640 | 27.5 KiB |
-| stats-overview.png | 360x640 | 360×640 | 136.3 KiB |
+| stats-overview.png | 360x640 | 360×640 | 136.9 KiB |
+| swipe-review.png | 360x640 | 360×640 | 116.2 KiB |
 
 ## v3 状态与集成断言
 
@@ -560,9 +585,18 @@
 - 自由刷题统计：注入 `astroQuizState.v3` 的 `q.seen/wrong` 后，总正确率、分类型正确率与手算一致（如 typeA 3/4 → 75%、typeB 1/2 → 50%），不依赖 log 500 条上限。
 - 全真模拟累计：交卷后写入 `astroQuizMockStats.v1`，统计页与自由刷题合并显示总正确率/分类型正确率；再答对一题后统计自动更新。
 
+## 自由刷题右滑回看
+
+- 右滑手势绑定在 document 上（排除底部 Tab / 庆祝层），屏幕下半部分空白区域也能滑动；
+- 自由刷题答完一题进入下一题后，显示「右滑查看上一题」提示；手指从左往右滑（touch 事件，水平分量达到垂直 0.8 即识别）时当前页（真实 `#quiz`）与目标页（单个 `.swipe-page`）一起跟手 `translateX`、页面间无空隙；松手超过约 8% 屏宽（最小 26px）即回看上一题并在两页间播放 0.2s 滑出/滑入动画；继续右滑可逐题回看更早记录，最旧一条后不再变化。
+- 目标页模板复用后不会残留 transition，第二次及之后的拖动仍然即时跟手，不会出现“对齐/回弹”感；
+- 自由刷题固定顶部对齐：拖动时当前页/目标页的整页 top 与题目文字 top 一致，滑动前后 top 不变，不同题高不再导致文字上下跳。
+- 回看界面与做完题一致：正确项绿色、答错时选中项红色、解析展开，并显示「右滑上一题 · 左滑返回」；选项不可再次作答，v3 / 每日目标不被修改。
+- 回看状态从右往左滑可逐题前进，最后回到当前实时题；当前题左滑不改变界面。历史保存 `astroQuizHistory.v1`（最多 100 条），刷新后仍可回看；截图 `swipe-review.png`。
+
 ## 控制台错误 / 页面异常 / 请求失败
 
-无（两个视口 + 每日目标 + 全真模拟 + 学习统计 + 震动路径 + 跨午夜 context 全程 0 条 console error / warning / pageerror / requestfailed）。
+无（两个视口 + 每日目标 + 全真模拟 + 学习统计 + 右滑回看 + 震动路径 + 跨午夜 context 全程 0 条 console error / warning / pageerror / requestfailed）。
 
 ## www/ 外部 URL 检查
 
@@ -579,12 +613,12 @@ grep 检查 `www/*.html|css|js|json` 中 `http://` / `https://`：0 处，全部
 
 | 视口 | 题 ID | innerHeight | scrollHeight | quizTop | 最大 scrollY | 末选项底部 | 结果 |
 |---|---|---|---|---|---|---|---|
-| 360x640 | 2017-21 | 640 | 732 | 24.0 | 92 | 544.0 | PASS |
-| 360x640 | 2017-37 | 640 | 700 | 24.0 | 60 | 544.0 | PASS |
-| 360x640 | 2019-57 | 640 | 732 | 24.0 | 92 | 544.0 | PASS |
-| 412x915 | 2017-21 | 915 | 915 | 106.3 | 0 | 736.7 | PASS |
-| 412x915 | 2017-37 | 915 | 915 | 123.9 | 0 | 719.1 | PASS |
-| 412x915 | 2019-57 | 915 | 915 | 106.3 | 0 | 736.7 | PASS |
+| 360x640 | 2017-21 | 640 | 765 | 24.0 | 125 | 511.0 | PASS |
+| 360x640 | 2017-37 | 640 | 733 | 24.0 | 93 | 511.0 | PASS |
+| 360x640 | 2019-57 | 640 | 765 | 24.0 | 125 | 511.0 | PASS |
+| 412x915 | 2017-21 | 915 | 915 | 24.0 | 0 | 654.3 | PASS |
+| 412x915 | 2017-37 | 915 | 915 | 24.0 | 0 | 619.1 | PASS |
+| 412x915 | 2019-57 | 915 | 915 | 24.0 | 0 | 654.3 | PASS |
 
 ## 未验证项 / 限制
 

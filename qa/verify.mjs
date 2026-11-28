@@ -4056,6 +4056,478 @@ async function testStats(browser) {
   await ctx.close();
 }
 
+// ---- 全局：自由刷题右滑回看上一题 ----
+async function testSwipeHistory(browser) {
+  const tag = 'swipe-history';
+  console.log(`\n=== 全局：自由刷题右滑回看（${tag}，360×640） ===`);
+  const ctx = await browser.newContext({
+    viewport: { width: 360, height: 640 },
+    deviceScaleFactor: 1,
+    isMobile: true,
+    hasTouch: true,
+  });
+  await installVibrationRecorder(ctx);
+  const page = await ctx.newPage();
+  const watch = { console: [], pageerror: [], requestfailed: [] };
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') {
+      const entry = { viewport: tag, kind: `console.${m.type()}`, text: m.text() };
+      watch.console.push(entry);
+      consoleErrors.push(entry);
+    }
+  });
+  page.on('pageerror', (e) => {
+    const entry = { viewport: tag, kind: 'pageerror', text: e.message };
+    watch.pageerror.push(entry);
+    consoleErrors.push(entry);
+  });
+  page.on('requestfailed', (r) => {
+    const entry = {
+      viewport: tag,
+      kind: 'requestfailed',
+      text: `${r.url()} ${r.failure() && r.failure().errorText}`,
+    };
+    watch.requestfailed.push(entry);
+    consoleErrors.push(entry);
+  });
+  page.on('request', (r) => {
+    const u = r.url();
+    if (!u.startsWith('file:') && !u.startsWith('data:')) {
+      warnings.push(`外部请求(非 file:)：${u}`);
+    }
+  });
+
+  async function readSwipeDom() {
+    return page.evaluate(() => {
+      const el = (id) => document.getElementById(id);
+      return {
+        question: el('question').textContent.trim(),
+        quizTop: el('quiz').getBoundingClientRect().top,
+        questionTop: el('question').getBoundingClientRect().top,
+        review: el('quiz').classList.contains('review'),
+        correct: document.querySelectorAll('#options .option.correct').length,
+        wrong: document.querySelectorAll('#options .option.wrong').length,
+        explainHidden: el('explain').hidden,
+        explainText: el('explainText').textContent,
+        explainHint: el('explainHint').hidden ? '' : el('explainHint').textContent,
+        swipeHint: el('swipeHint').hidden ? '' : el('swipeHint').textContent,
+        v3: (() => {
+          try {
+            return JSON.parse(localStorage.getItem('astroQuizState.v3'));
+          } catch (e) {
+            return null;
+          }
+        })(),
+        daily: (() => {
+          try {
+            return JSON.parse(localStorage.getItem('astroQuizDaily.v1'));
+          } catch (e) {
+            return null;
+          }
+        })(),
+        history: (() => {
+          try {
+            return JSON.parse(localStorage.getItem('astroQuizHistory.v1')) || [];
+          } catch (e) {
+            return [];
+          }
+        })(),
+      };
+    });
+  }
+
+  async function swipeStart(deltaX) {
+    return page.evaluate((dx) => {
+      const el = document.getElementById('quiz');
+      const y = 300;
+      const start = new Touch({
+        identifier: 1,
+        target: el,
+        clientX: 180,
+        clientY: y,
+      });
+      el.dispatchEvent(
+        new TouchEvent('touchstart', {
+          touches: [start],
+          changedTouches: [start],
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+      const move = new Touch({
+        identifier: 1,
+        target: el,
+        clientX: 180 + dx,
+        clientY: y,
+      });
+      el.dispatchEvent(
+        new TouchEvent('touchmove', {
+          touches: [move],
+          changedTouches: [move],
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+      return el.style.transform || '';
+    }, deltaX);
+  }
+
+  async function swipeEnd(deltaX = 0, waitMs = 700, clientY = 300) {
+    await page.evaluate(({ dx, clientY }) => {
+      const el = document.getElementById('quiz');
+      const y = clientY;
+      const end = new Touch({
+        identifier: 1,
+        target: el,
+        clientX: 180 + dx,
+        clientY: y,
+      });
+      el.dispatchEvent(
+        new TouchEvent('touchend', {
+          touches: [],
+          changedTouches: [end],
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    }, { dx: deltaX, clientY: clientY });
+    if (waitMs > 0) await page.waitForTimeout(waitMs);
+  }
+
+  async function swipe(dx) {
+    const transform = await swipeStart(dx);
+    await swipeEnd(dx);
+    return transform;
+  }
+
+  async function answerCurrent(ok) {
+    const st = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem('astroQuizState.v3'));
+      return (window.QUESTION_BANK || []).find((x) => x.id === state.currentId);
+    });
+    const choice = ok ? st.answer : (st.answer + 1) % 4;
+    await page.locator(OPTION_SEL).nth(choice).click();
+    await page.waitForTimeout(900);
+    if (await page.locator('#explain').isVisible()) {
+      await page.locator('#explain').click({ position: { x: 10, y: 10 } });
+    }
+    await waitForNextRendered(page, st.id, 5000);
+    await page.waitForTimeout(800);
+    return st;
+  }
+
+  await gotoApp(page, tag, 'swipe-initial');
+  const before = await readSwipeDom();
+  ok(
+    `${tag}/hint-absent-without-history`,
+    '没有作答历史时 #swipeHint 隐藏',
+    before.swipeHint === '',
+    `hint=${before.swipeHint}`
+  );
+  const noHistoryBefore = before.question;
+  await swipe(180);
+  const noHistoryAfter = await readSwipeDom();
+  ok(
+    `${tag}/no-history-swipe-noop`,
+    '没有历史时右滑不改变当前题',
+    noHistoryAfter.question === noHistoryBefore &&
+      noHistoryAfter.review === false,
+    `questionChanged=${noHistoryAfter.question !== noHistoryBefore}, review=${noHistoryAfter.review}`
+  );
+
+  // 第 1 题故意答错，第 2 题答对，建立两条历史
+  const q1 = await answerCurrent(false);
+  const q2 = await answerCurrent(true);
+  const live = await readSwipeDom();
+  eq(
+    `${tag}/history-length`,
+    '答完两道题后历史记录长度为 2',
+    2,
+    live.history.length
+  );
+  ok(
+    `${tag}/hint-visible-live`,
+    '有历史且在当前题时显示「右滑查看上一题」',
+    live.swipeHint.includes('右滑查看上一题') && live.review === false,
+    `hint=${live.swipeHint}, review=${live.review}`
+  );
+
+  // 右滑 -> 最近答过的第 2 题（先用较小的 50px 位移验证宽松阈值 + 跟手）
+  await swipeStart(50);
+  const followState = await page.evaluate(() => {
+    const real = document.getElementById('quiz');
+    const pages = [...document.querySelectorAll('.swipe-page')];
+    const page = pages[0];
+    const realRect = real.getBoundingClientRect();
+    const pageRect = page ? page.getBoundingClientRect() : null;
+    return {
+      real: real.style.transform || '',
+      peers: pages.map((x) => x.style.transform || ''),
+      gap: pageRect ? Math.abs(realRect.left - pageRect.right) : -1,
+      pageCount: pages.length,
+      realTop: realRect.top,
+      peerTop: pageRect ? pageRect.top : null,
+      realTextTop: real.querySelector('.question').getBoundingClientRect().top,
+      peerTextTop: page
+        ? page.querySelector('.question').getBoundingClientRect().top
+        : null,
+    };
+  });
+  ok(
+    `${tag}/follow-finger`,
+    '拖动过程中当前页与目标页一起跟随手指产生 translateX 位移（当前页为真实 #quiz，目标页为单个 .swipe-page）',
+    followState.pageCount === 1 &&
+      /translateX\(50px\)/.test(followState.real) &&
+      followState.peers.every((t) => t !== ''),
+    `transforms=${JSON.stringify(followState)}`
+  );
+  ok(
+    `${tag}/no-gap`,
+    '拖动时当前页与目标页边缘贴合，两页之间没有空白',
+    followState.gap >= 0 && followState.gap <= 1,
+    `gap=${followState.gap}px`
+  );
+  ok(
+    `${tag}/vertical-aligned-drag`,
+    '拖动时当前页与目标页的整页 top、题目文字 top 一致（文字不会上下跳）',
+    followState.peerTop !== null &&
+      Math.abs(followState.realTop - followState.peerTop) <= 0.5 &&
+      followState.peerTextTop !== null &&
+      Math.abs(followState.realTextTop - followState.peerTextTop) <= 0.5,
+    `top=${followState.realTop}/${followState.peerTop}, textTop=${followState.realTextTop}/${followState.peerTextTop}`
+  );
+  await swipeEnd(50, 0);
+  await page.waitForTimeout(60);
+  const animationState = await page.evaluate(() => {
+    const real = document.getElementById('quiz');
+    const pages = [...document.querySelectorAll('.swipe-page')];
+    return {
+      realAnimating: real.classList.contains('swipe-real-animate'),
+      realTransform: real.style.transform || '',
+      peerCount: pages.length,
+      peerAnimating:
+        pages.length === 1 &&
+        pages[0].classList.contains('swipe-page-animate'),
+      peerTransform: pages.length === 1 ? pages[0].style.transform || '' : '',
+    };
+  });
+  ok(
+    `${tag}/slide-animation`,
+    '松手后当前页与目标页同时播放滑出/滑入翻页动画（swipe-real-animate / swipe-page-animate + 非空 transform）',
+    animationState.realAnimating &&
+      animationState.realTransform !== '' &&
+      animationState.peerCount === 1 &&
+      animationState.peerAnimating &&
+      animationState.peerTransform !== '',
+    JSON.stringify(animationState)
+  );
+  await page.waitForTimeout(700);
+  const backToQ2 = await readSwipeDom();
+  ok(
+    `${tag}/back-to-last`,
+    '右滑回到上一题（最近答过的第 2 题）',
+    backToQ2.question === q2.q.trim() && backToQ2.review === true,
+    `question=${backToQ2.question.slice(0, 30)}, review=${backToQ2.review}`
+  );
+  ok(
+    `${tag}/review-correct-ui`,
+    '回看答对题：正确项标绿、无错误项、解析展开、提示「右滑上一题 · 左滑返回」',
+    backToQ2.correct === 1 &&
+      backToQ2.wrong === 0 &&
+      backToQ2.explainHidden === false &&
+      backToQ2.explainText.length > 0 &&
+      backToQ2.explainHint.includes('右滑上一题') &&
+      backToQ2.swipeHint === '',
+    `correct=${backToQ2.correct}, wrong=${backToQ2.wrong}, explainHidden=${backToQ2.explainHidden}, hint=${backToQ2.explainHint}`
+  );
+  ok(
+    `${tag}/vertical-no-jump`,
+    '滑动前后整页 top 与题目文字 top 不变（不会因目标题高度不同而上下跳）',
+    Math.abs(backToQ2.quizTop - live.quizTop) <= 0.5 &&
+      Math.abs(backToQ2.questionTop - live.questionTop) <= 0.5,
+    `quizTop=${live.quizTop}→${backToQ2.quizTop}, questionTop=${live.questionTop}→${backToQ2.questionTop}`
+  );
+  ok(
+    `${tag}/review-no-state-change`,
+    '回看时不修改当前题 v3 与每日目标',
+    backToQ2.v3.currentId === live.v3.currentId &&
+      backToQ2.daily.correct === live.daily.correct,
+    `v3=${backToQ2.v3.currentId}, daily=${backToQ2.daily.correct}`
+  );
+
+  // 再右滑 -> 第 1 题（答错，选中项红色）；先验证复用的目标页没有残留过渡动画
+  await swipeStart(80);
+  const secondDrag = await page.evaluate(() => {
+    const page = document.querySelector('.swipe-page');
+    return {
+      hasTransitionClass: page
+        ? page.classList.contains('swipe-page-animate')
+        : true,
+      transitionProperty: page
+        ? getComputedStyle(page).transitionProperty
+        : 'missing',
+      transform: page ? page.style.transform || '' : '',
+    };
+  });
+  ok(
+    `${tag}/no-snap-transition`,
+    '第二次拖动复用的目标页没有残留 transition，目标页即时跟手（不会像被“对齐”一样滞后）',
+    secondDrag.hasTransitionClass === false &&
+      secondDrag.transitionProperty
+        .split(',')
+        .map((x) => x.trim())
+        .indexOf('transform') === -1 &&
+      secondDrag.transform !== '',
+    JSON.stringify(secondDrag)
+  );
+  await swipeEnd(80);
+  const backToQ1 = await readSwipeDom();
+  ok(
+    `${tag}/back-to-older`,
+    '再次右滑回到更早的第 1 题',
+    backToQ1.question === q1.q.trim() && backToQ1.review === true,
+    `question=${backToQ1.question.slice(0, 30)}, review=${backToQ1.review}`
+  );
+  ok(
+    `${tag}/review-wrong-ui`,
+    '回看答错题：正确项绿色 + 当时选中项红色 + 解析展开',
+    backToQ1.correct === 1 &&
+      backToQ1.wrong === 1 &&
+      backToQ1.explainHidden === false &&
+      backToQ1.explainText.length > 0,
+    `correct=${backToQ1.correct}, wrong=${backToQ1.wrong}, explainHidden=${backToQ1.explainHidden}`
+  );
+
+  // 最旧一条再右滑：无更多历史，保持原题
+  await swipe(180);
+  const oldest = await readSwipeDom();
+  ok(
+    `${tag}/oldest-swipe-noop`,
+    '已在最旧一条历史时继续右滑不改变界面',
+    oldest.question === backToQ1.question && oldest.review === true,
+    `question=${oldest.question.slice(0, 30)}, review=${oldest.review}`
+  );
+
+  // 左滑 -> 第 2 题；再左滑 -> 回到当前实时题
+  await swipe(-180);
+  const forward1 = await readSwipeDom();
+  ok(
+    `${tag}/forward-one`,
+    '回看状态左滑回到下一条历史（第 2 题）',
+    forward1.question === q2.q.trim() && forward1.review === true,
+    `question=${forward1.question.slice(0, 30)}, review=${forward1.review}`
+  );
+  await swipe(-180);
+  const forwardLive = await readSwipeDom();
+  ok(
+    `${tag}/forward-to-live`,
+    '最末一条历史左滑回到当前实时题',
+    forwardLive.question === live.question &&
+      forwardLive.review === false &&
+      forwardLive.swipeHint.includes('右滑查看上一题'),
+    `question=${forwardLive.question.slice(0, 30)}, review=${forwardLive.review}, hint=${forwardLive.swipeHint}`
+  );
+  const stateLive = await readSwipeDom();
+  const liveQuestion = stateLive.question;
+  await swipe(-180);
+  const liveAfterLeft = await readSwipeDom();
+  ok(
+    `${tag}/live-left-swipe-noop`,
+    '当前实时题左滑不改变界面',
+    liveAfterLeft.question === liveQuestion && liveAfterLeft.review === false,
+    `questionChanged=${liveAfterLeft.question !== liveQuestion}`
+  );
+  // 下半屏空白区域也能滑动（之前手势只绑在 #quiz 上）
+  const lowerSwipe = await page.evaluate(() => {
+    const el = document.body;
+    const y = Math.round(window.innerHeight - 100);
+    const start = new Touch({ identifier: 1, target: el, clientX: 180, clientY: y });
+    el.dispatchEvent(
+      new TouchEvent('touchstart', {
+        touches: [start],
+        changedTouches: [start],
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    const move = new Touch({ identifier: 1, target: el, clientX: 300, clientY: y });
+    el.dispatchEvent(
+      new TouchEvent('touchmove', {
+        touches: [move],
+        changedTouches: [move],
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    return { y: y, target: 'body' };
+  });
+  await swipeEnd(120, 700, lowerSwipe.y);
+  const lowerReview = await readSwipeDom();
+  ok(
+    `${tag}/lower-half-swipe`,
+    '屏幕下半部分空白区域右滑也能回看上一题（不再只限 #quiz 上半部分）',
+    lowerSwipe.y > 0 &&
+      lowerReview.review === true &&
+      lowerReview.question === q2.q.trim(),
+    `y=${lowerSwipe.y}, review=${lowerReview.review}, question=${lowerReview.question.slice(0, 30)}`
+  );
+
+
+  // 刷新后历史仍保留
+  await reloadApp(page, tag, 'swipe-reload');
+  await page.waitForTimeout(300);
+  const reloadDom = await readSwipeDom();
+  ok(
+    `${tag}/history-persisted`,
+    '刷新后历史记录仍为 2 条，提示仍显示',
+    reloadDom.history.length === 2 &&
+      reloadDom.swipeHint.includes('右滑查看上一题'),
+    `history=${reloadDom.history.length}, hint=${reloadDom.swipeHint}`
+  );
+  await swipe(180);
+  const reloadBack = await readSwipeDom();
+  ok(
+    `${tag}/reload-swipe-review`,
+    '刷新后右滑仍可回看上一题并显示解析',
+    reloadBack.question === q2.q.trim() &&
+      reloadBack.review === true &&
+      reloadBack.explainHidden === false,
+    `question=${reloadBack.question.slice(0, 30)}, review=${reloadBack.review}`
+  );
+
+  await page.screenshot({ path: path.join(QA_DIR, 'swipe-review.png') });
+  screenshots.push({
+    file: path.join(QA_DIR, 'swipe-review.png'),
+    viewport: '360x640',
+    size: fs.statSync(path.join(QA_DIR, 'swipe-review.png')).size,
+    width: 360,
+    height: 640,
+  });
+
+  const swipeVibrations = await page.evaluate(() =>
+    window.__vibrations.slice()
+  );
+  eq(
+    `${tag}/no-vibration`,
+    '右滑回看过程不触发震动（不会误判为答题完成）',
+    '[]',
+    JSON.stringify(swipeVibrations)
+  );
+
+  ok(
+    `${tag}/no-console-errors`,
+    '右滑回看流程无 console error / warning / pageerror / 请求失败',
+    watch.console.length === 0 &&
+      watch.pageerror.length === 0 &&
+      watch.requestfailed.length === 0,
+    watch.console.length || watch.pageerror.length || watch.requestfailed.length
+      ? JSON.stringify(watch)
+      : '0 条'
+  );
+
+  await ctx.close();
+}
+
 // ---- 全局：震动路径（原生桥优先，Web API 兜底） ----
 // 真机根因：Android WebView 的 navigator.vibrate 在静音模式 / 无手势 / 厂商 ROM
 // 等情况下会静默失败（Blink 仍可能返回 true），所以 app.js 优先调用 MainActivity
@@ -4608,11 +5080,32 @@ function writeReport({ browserVersion, pwVersion, gitHead, launchError, wwwHits 
     '- 全真模拟累计：交卷后写入 `astroQuizMockStats.v1`，统计页与自由刷题合并显示总正确率/分类型正确率；再答对一题后统计自动更新。'
   );
   lines.push('');
+  lines.push('## 自由刷题右滑回看');
+  lines.push('');
+  lines.push(
+    '- 右滑手势绑定在 document 上（排除底部 Tab / 庆祝层），屏幕下半部分空白区域也能滑动；'
+  );
+  lines.push(
+    '- 自由刷题答完一题进入下一题后，显示「右滑查看上一题」提示；手指从左往右滑（touch 事件，水平分量达到垂直 0.8 即识别）时当前页（真实 `#quiz`）与目标页（单个 `.swipe-page`）一起跟手 `translateX`、页面间无空隙；松手超过约 8% 屏宽（最小 26px）即回看上一题并在两页间播放 0.2s 滑出/滑入动画；继续右滑可逐题回看更早记录，最旧一条后不再变化。'
+  );
+  lines.push(
+    '- 目标页模板复用后不会残留 transition，第二次及之后的拖动仍然即时跟手，不会出现“对齐/回弹”感；'
+  );
+  lines.push(
+    '- 自由刷题固定顶部对齐：拖动时当前页/目标页的整页 top 与题目文字 top 一致，滑动前后 top 不变，不同题高不再导致文字上下跳。'
+  );
+  lines.push(
+    '- 回看界面与做完题一致：正确项绿色、答错时选中项红色、解析展开，并显示「右滑上一题 · 左滑返回」；选项不可再次作答，v3 / 每日目标不被修改。'
+  );
+  lines.push(
+    '- 回看状态从右往左滑可逐题前进，最后回到当前实时题；当前题左滑不改变界面。历史保存 `astroQuizHistory.v1`（最多 100 条），刷新后仍可回看；截图 `swipe-review.png`。'
+  );
+  lines.push('');
   lines.push('## 控制台错误 / 页面异常 / 请求失败');
   lines.push('');
   if (consoleErrors.length === 0) {
     lines.push(
-      '无（两个视口 + 每日目标 + 全真模拟 + 学习统计 + 震动路径 + 跨午夜 context 全程 0 条 console error / warning / pageerror / requestfailed）。'
+      '无（两个视口 + 每日目标 + 全真模拟 + 学习统计 + 右滑回看 + 震动路径 + 跨午夜 context 全程 0 条 console error / warning / pageerror / requestfailed）。'
     );
   } else {
     lines.push('| 视口 | 类型 | 内容 |');
@@ -4775,6 +5268,7 @@ try {
   await testDailyGoal(browser);
   await testMockExam(browser);
   await testStats(browser);
+  await testSwipeHistory(browser);
   await testVibrationBridge(browser);
   await testDailyMidnight(browser);
 } catch (err) {
