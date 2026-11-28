@@ -22,3 +22,7 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+
+# Release 签名材料（本地保留，绝不提交）
+.release/
+android/keystore.properties

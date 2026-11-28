@@ -141,6 +141,24 @@ adb install -r dist/astro-quiz-debug.apk
 - 卸载会清除进度：`adb uninstall com.example.astroquiz`。
 - `dist/astro-quiz-debug.apk` 使用 Android debug keystore 签名，适合侧载测试，不能直接上架应用商店。
 
+### 正式签名版
+
+- `dist/astro-quiz-1.0.0.apk` 使用本地生成的 release keystore 签名，适合发布到 GitHub Releases / 侧载。
+- release 签名与 debug 签名不同：如果手机已装 debug 版，必须先卸载再安装正式版，不能直接覆盖。
+- 签名材料不提交到 git：
+  - keystore：`.release/astro-quiz-release.jks`
+  - 密码配置：`android/keystore.properties`
+- 构建正式版：
+
+```bash
+npm run sync
+cd android
+./gradlew assembleRelease
+# 产物：android/app/build/outputs/apk/release/app-release.apk
+```
+
+- **务必备份 `.release/astro-quiz-release.jks` 和 `android/keystore.properties`**；丢失后将无法为已安装的正式版发布更新。
+
 ## 应用信息与技术方案
 
 | 项目 | 值 |
